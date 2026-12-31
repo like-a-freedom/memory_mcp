@@ -162,11 +162,19 @@ impl KnowledgeGraphStore {
     }
 
     #[cfg(feature = "mcp-apps")]
-    pub(crate) async fn edge_sources(&self, keys: &[&str]) -> Result<Vec<Value>, MemoryError> {
-        self.db.query_rows(
-            "SELECT provenance.source_episode_id AS source_episode FROM $keys.map(|$key| type::record('edge', $key))",
-            Some(json!({"keys": keys})),
-        ).await
+    pub(crate) async fn edge_sources_at(
+        &self,
+        keys: &[&str],
+        cutoff: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Vec<Value>, MemoryError> {
+        use crate::shared::temporal::BI_TEMPORAL_WHERE;
+        let sql = format!(
+            "SELECT provenance.source_episode_id AS source_episode \
+             FROM $keys.map(|$key| type::record('edge', $key)) WHERE {BI_TEMPORAL_WHERE}"
+        );
+        self.db
+            .query_rows(&sql, Some(json!({"keys":keys,"cutoff":cutoff})))
+            .await
     }
 
     pub async fn select_edge(&self, edge_id: &str) -> Result<Option<Value>, MemoryError> {

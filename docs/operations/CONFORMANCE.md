@@ -96,6 +96,22 @@ items and closes the session. Approval and rejection validate every ID before
 changing any item. Each changed item appears once in `updated_item_ids`.
 An unchanged status and reason produce no entry.
 
+The inspector reads current records. It rejects `as_of`. A graph pins the
+supplied `as_of` or the time it opened for both validity and recording.
+Expansion and edge details use that same cutoff. Withdrawals still apply.
+Reopen an older session that lacks a cutoff. Only a visible path can
+supply context. An absent entity cannot form a path to itself. Edge
+metadata omits an invalidation recorded after the cutoff. Reopen a graph
+after a withdrawal invalidates a cached edge. A diff requires two timestamps
+and a matching record ID for a specific entity, episode or fact. It uses `valid` by
+default or `ingested` for the recording axis. Invalid dates and axes
+return tool errors.
+
+On stdio, omit `ttl_seconds` to keep the session open until it closes.
+A supplied lifetime must be positive and yield an RFC 3339 expiry.
+The server checks it before an inline review can store a draft.
+HTTP applies its own lifetime policy. See the [app guide](../../skills/memory-apps/SKILL.md).
+
 Stdio serializes commands on the same session. HTTP reserves the reviewed
 version before writing facts. Once reserved, the selection is frozen and a
 competing cancellation or edit fails. Closing the session and publishing its

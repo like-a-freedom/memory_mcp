@@ -5,8 +5,6 @@ use crate::mcp::parsers::parse_datetime;
 use crate::models::EntityCandidate;
 #[cfg(feature = "mcp-apps")]
 use crate::models::IngestRequest;
-#[cfg(feature = "mcp-apps")]
-use crate::service::apps::session::enrich_session_payload;
 use crate::service::edge_neighbor;
 use crate::service::{DisabledEmbeddingProvider, EntityExtractor, GlinerEntityExtractor};
 use crate::storage::{DbClient, SurrealDbClient};

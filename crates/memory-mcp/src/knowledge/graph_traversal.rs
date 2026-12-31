@@ -65,7 +65,7 @@ pub(crate) struct GraphSessionTarget {
     pub(crate) to_entity_id: String,
     pub(crate) max_depth: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) as_of: Option<String>,
+    pub(crate) as_of: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -83,6 +83,15 @@ pub(crate) struct GraphSessionNeighbors {
 }
 
 impl GraphSessionState {
+    /// An older session did not persist the requested cutoff. Guessing it
+    /// would mix historical and present-day edges.
+    #[cfg(feature = "mcp-apps")]
+    pub(crate) fn cutoff(&self) -> Result<DateTime<Utc>, MemoryError> {
+        self.target.as_of.ok_or_else(|| {
+            MemoryError::Validation("Graph cutoff unavailable. Reopen this graph.".into())
+        })
+    }
+
     #[cfg(any(test, feature = "mcp-apps"))]
     pub(crate) fn from_payload(payload: &Value) -> Result<Self, MemoryError> {
         serde_json::from_value(payload.clone()).map_err(|error| {
@@ -137,18 +146,14 @@ pub async fn entity_snapshot(
     entity_id: &str,
 ) -> Result<Value, MemoryError> {
     let record = store.select_entity(entity_id).await?;
-    let canonical_name = record
-        .as_ref()
-        .and_then(Value::as_object)
-        .and_then(|map| map.get("canonical_name"))
-        .and_then(Value::as_str)
-        .unwrap_or(entity_id)
-        .to_string();
+    Ok(node_label(entity_id, record.as_ref()))
+}
 
-    Ok(json!({
-        "entity_id": entity_id,
-        "canonical_name": canonical_name,
-    }))
+fn node_label(entity_id: &str, record: Option<&Value>) -> Value {
+    let name = record
+        .and_then(|row| row["canonical_name"].as_str())
+        .unwrap_or(entity_id);
+    json!({"entity_id":entity_id,"canonical_name":name})
 }
 
 /// BFS path finding between two entities in the knowledge graph.
@@ -160,9 +165,13 @@ pub async fn graph_path_snapshot(
     max_depth: i32,
 ) -> Result<GraphPathSnapshot, MemoryError> {
     if from_entity_id == to_entity_id {
+        let entity = store.select_entity(from_entity_id).await?;
         return Ok(GraphPathSnapshot {
-            found: true,
-            nodes: vec![entity_snapshot(store, from_entity_id).await?],
+            found: entity.is_some(),
+            nodes: entity
+                .iter()
+                .map(|record| node_label(from_entity_id, Some(record)))
+                .collect(),
             edges: Vec::new(),
         });
     }
@@ -303,7 +312,7 @@ pub async fn graph_payload(
             from_entity_id: from_entity_id.to_string(),
             to_entity_id: to_entity_id.to_string(),
             max_depth: max_depth.max(1),
-            as_of: None,
+            as_of: Some(cutoff),
         },
         graph: GraphSessionGraph {
             path_found: path.found,

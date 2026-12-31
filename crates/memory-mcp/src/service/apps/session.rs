@@ -138,17 +138,26 @@ impl SessionManager {
     pub async fn create(
         &self,
         app: &str,
-        ttl_seconds: Option<i64>,
+        lifetime: SessionLifetime,
         payload: Value,
-    ) -> Result<(String, Value), MemoryError> {
+    ) -> (String, Value) {
+        let SessionLifetime {
+            created_at,
+            expires_at,
+        } = lifetime;
+        let ttl_seconds = expires_at.map(|expiry| (expiry - created_at).num_seconds());
         let session_id = self.next_session_id();
-        let payload = enrich_session_payload(app, &session_id, ttl_seconds, payload);
-        let expires_at = payload
-            .get("meta")
-            .and_then(|meta| meta.get("expires_at"))
-            .and_then(Value::as_str)
-            .and_then(|raw| chrono::DateTime::parse_from_rfc3339(raw).ok())
-            .map(|value| value.with_timezone(&Utc));
+        let mut payload = payload;
+        if !payload.is_object() {
+            payload = serde_json::json!({});
+        }
+        payload["app"] = Value::from(app);
+        payload["session_id"] = Value::from(session_id.as_str());
+        payload["meta"] = serde_json::json!({
+            "created_at": created_at.to_rfc3339(),
+            "ttl_seconds": ttl_seconds,
+            "expires_at": expires_at.map(|value| value.to_rfc3339()),
+        });
         self.insert(
             session_id.clone(),
             AppSessionState {
@@ -159,7 +168,7 @@ impl SessionManager {
         )
         .await;
 
-        Ok((session_id, payload))
+        (session_id, payload)
     }
 }
 
@@ -167,34 +176,47 @@ pub(crate) fn unknown_session(session_id: &str) -> MemoryError {
     MemoryError::NotFound(format!("Unknown or closed app session: {session_id}"))
 }
 
-pub(crate) fn enrich_session_payload(
-    app: &str,
-    session_id: &str,
-    ttl_seconds: Option<i64>,
-    payload: Value,
-) -> Value {
-    use chrono::Utc;
+/// Freeze both instants before an inline review can persist its source.
+/// Creating the session later cannot turn a valid lifetime into a refusal.
+pub(crate) struct SessionLifetime {
+    created_at: DateTime<Utc>,
+    expires_at: Option<DateTime<Utc>>,
+}
 
-    let created_at = Utc::now();
-    let expires_at = ttl_seconds
-        .filter(|ttl| *ttl > 0)
-        .map(|ttl| created_at + chrono::Duration::seconds(ttl));
+impl SessionLifetime {
+    pub(crate) fn new(
+        created_at: DateTime<Utc>,
+        ttl_seconds: Option<i64>,
+    ) -> Result<Self, MemoryError> {
+        use chrono::Datelike;
+        let expires_at = ttl_seconds
+            .map(|seconds| {
+                chrono::Duration::try_seconds(seconds)
+                    .filter(|_| seconds > 0)
+                    .and_then(|duration| created_at.checked_add_signed(duration))
+                    .filter(|expires| expires.year() <= 9999)
+                    .ok_or_else(|| {
+                        MemoryError::Validation(
+                            "ttl_seconds must be positive and produce an RFC 3339 expiration date."
+                                .into(),
+                        )
+                    })
+            })
+            .transpose()?;
+        Ok(Self {
+            created_at,
+            expires_at,
+        })
+    }
+}
 
-    let mut object = payload
-        .as_object()
-        .cloned()
-        .unwrap_or_else(serde_json::Map::new);
-    object.insert("app".to_string(), serde_json::json!(app));
-    object.insert("session_id".to_string(), serde_json::json!(session_id));
-    object.insert(
-        "meta".to_string(),
-        serde_json::json!({
-            "created_at": created_at.to_rfc3339(),
-            "ttl_seconds": ttl_seconds,
-            "expires_at": expires_at.map(|value| value.to_rfc3339()),
-        }),
-    );
-    Value::Object(object)
+pub(crate) fn with_session_metadata(mut view: Value, state: &Value) -> Value {
+    for key in ["app", "session_id", "meta"] {
+        if let Some(value) = state.get(key) {
+            view[key] = value.clone();
+        }
+    }
+    view
 }
 
 #[cfg(test)]
@@ -203,25 +225,46 @@ mod tests {
     use chrono::Duration;
     use serde_json::json;
 
-    #[test]
-    fn enrich_session_payload_adds_meta_with_expiry() {
-        let payload = json!({"data": "value"});
-        let enriched = enrich_session_payload("inspector", "ses:1", Some(3600), payload);
-        assert_eq!(enriched["app"], "inspector");
-        assert_eq!(enriched["session_id"], "ses:1");
-
-        assert!(enriched["meta"]["expires_at"].is_string());
-        assert_eq!(enriched["meta"]["ttl_seconds"], 3600);
-        assert_eq!(enriched["data"], "value");
+    #[tokio::test]
+    async fn session_expiry_matches_the_returned_lifetime() {
+        let sessions = SessionManager::new();
+        let opened = crate::shared::temporal::parse_iso("9999-12-31T22:59:59Z").expect("boundary");
+        let lifetime = SessionLifetime::new(opened, Some(3600)).expect("last representable hour");
+        let (id, payload) = sessions
+            .create("inspector", lifetime, json!({"data":"value"}))
+            .await;
+        let saved = sessions.get_valid(&id).await.expect("read");
+        let created = crate::shared::temporal::parse_iso(
+            payload["meta"]["created_at"].as_str().expect("created"),
+        )
+        .expect("instant");
+        assert_eq!(created, opened);
+        assert_eq!(saved.expires_at, Some(created + Duration::hours(1)));
+        assert_eq!(
+            payload["meta"]["expires_at"],
+            saved.expires_at.expect("expiry").to_rfc3339()
+        );
+        assert_eq!(payload["meta"]["ttl_seconds"], 3600);
+        assert_eq!(payload["data"], "value");
+        assert_eq!(payload["session_id"], id);
+        assert_eq!(payload["app"], "inspector");
     }
 
-    #[test]
-    fn enrich_session_payload_handles_no_ttl() {
-        let payload = json!({});
-        let enriched = enrich_session_payload("diff", "ses:2", None, payload);
-        assert_eq!(enriched["app"], "diff");
-        assert_eq!(enriched["meta"]["ttl_seconds"], serde_json::Value::Null);
-        assert!(enriched["meta"]["expires_at"].is_null());
+    #[tokio::test]
+    async fn omitted_lifetime_keeps_the_local_session_open() {
+        let sessions = SessionManager::new();
+        let lifetime = SessionLifetime::new(Utc::now(), None).expect("no expiry");
+        let (id, payload) = sessions.create("diff", lifetime, json!({})).await;
+        assert!(
+            sessions
+                .get_valid(&id)
+                .await
+                .expect("read")
+                .expires_at
+                .is_none()
+        );
+        assert!(payload["meta"]["expires_at"].is_null());
+        assert!(payload["meta"]["ttl_seconds"].is_null());
     }
 
     #[tokio::test]

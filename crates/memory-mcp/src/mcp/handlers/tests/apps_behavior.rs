@@ -1,4 +1,304 @@
 use super::*;
+
+#[cfg(feature = "mcp-apps")]
+mod app_contract {
+    use super::*;
+
+    async fn connected_entities(db: Arc<SurrealDbClient>) -> (MemoryMcp, String, String) {
+        let service =
+            MemoryService::new(db, "org".into(), "warn".into(), 50, 100).expect("service");
+        let mcp = MemoryMcp::new(service).with_operator_catalog();
+        let from = create_test_entity(&mcp, "Cedar").await;
+        let to = create_test_entity(&mcp, "Juniper").await;
+        mcp.service
+            .relate(
+                &from,
+                "knows",
+                &to,
+                crate::models::EdgeAttributes::inferred(),
+            )
+            .await
+            .expect("record a current edge");
+        (mcp, from, to)
+    }
+
+    async fn graph_pair() -> (MemoryMcp, Value, String) {
+        let (mcp, from, to) = connected_entities(test_db_client().await).await;
+        let mut args = json!({"app":"graph","from_entity_id":from,"to_entity_id":to});
+        let now = mcp
+            .open_app(Parameters(
+                serde_json::from_value(args.clone()).expect("graph"),
+            ))
+            .await
+            .expect("open current graph")
+            .0
+            .result;
+        let edge = now.fallback["graph"]["edges"][0]["edge_id"]
+            .as_str()
+            .expect("edge on the current path")
+            .to_owned();
+        args["as_of"] = json!("2000-02-01T00:00:00Z");
+        let past = mcp
+            .open_app(Parameters(
+                serde_json::from_value(args).expect("past graph"),
+            ))
+            .await
+            .expect("open historical graph")
+            .0
+            .result;
+        assert_eq!(past.fallback["graph"]["path_found"], false);
+        (
+            mcp,
+            json!({"session_id":past.session_id,"target_id":from}),
+            edge,
+        )
+    }
+
+    #[tokio::test]
+    async fn current_graph_keeps_visible_edge_details_and_path_context() {
+        let (mcp, from, to) = connected_entities(test_db_client().await).await;
+        let params =
+            serde_json::from_value(json!({"app":"graph","from_entity_id":from,"to_entity_id":to}))
+                .expect("graph");
+        let opened = mcp
+            .open_app(Parameters(params))
+            .await
+            .expect("open")
+            .0
+            .result;
+        let edge = &opened.fallback["graph"]["edges"][0]["edge_id"];
+        let select =
+            json!({"session_id":opened.session_id,"action":"open_edge_details","target_id":edge});
+        mcp.app_command(Parameters(serde_json::from_value(select).expect("select")))
+            .await
+            .expect("visible edge");
+        let context = json!({"session_id":opened.session_id,"action":"use_path_as_context"});
+        mcp.app_command(Parameters(
+            serde_json::from_value(context).expect("context"),
+        ))
+        .await
+        .expect("visible path");
+        let payload = mcp
+            .read_app_resource_payload("graph", &opened.session_id)
+            .await
+            .expect("session");
+        assert_eq!(payload["session_id"], opened.session_id);
+        assert_eq!(payload["meta"], opened.fallback["meta"]);
+        assert_eq!(payload["selected_edge"]["edge_id"], *edge);
+        assert_eq!(
+            payload["context_preview"]["node_names"],
+            json!(["Cedar", "Juniper"])
+        );
+    }
+
+    #[tokio::test]
+    async fn historical_details_hide_a_retroactive_invalidation_recorded_later() {
+        let db = test_db_client().await;
+        let (mcp, from, to) = connected_entities(db.clone()).await;
+        db.query(
+            "UPDATE edge SET t_valid=d'2019-01-01T00:00:00Z', t_ingested=d'2019-02-01T00:00:00Z',
+                  t_invalid=d'2020-01-01T00:00:00Z', t_invalid_ingested=d'2022-01-01T00:00:00Z', closed_revision=2",
+            None,
+            "org",
+        )
+        .await
+        .expect("backdated change");
+        let params = serde_json::from_value(json!({"app":"graph","from_entity_id":from,"to_entity_id":to,"as_of":"2021-01-01T00:00:00Z"})).expect("graph");
+        let opened = mcp
+            .open_app(Parameters(params))
+            .await
+            .expect("historical graph")
+            .0
+            .result;
+        let edge = opened.fallback["graph"]["edges"][0]["edge_id"]
+            .as_str()
+            .expect("edge known at cutoff");
+        let select =
+            json!({"session_id":opened.session_id,"action":"open_edge_details","target_id":edge});
+        let reply = mcp
+            .app_command(Parameters(serde_json::from_value(select).expect("select")))
+            .await
+            .expect("visible edge")
+            .0
+            .result;
+        let command = reply.details.expect("command result");
+        let details = &command["details"];
+        assert_eq!(details["edge_id"], edge);
+        assert!(details["t_invalid"].is_null(), "{details}");
+        assert!(details["t_invalid_ingested"].is_null(), "{details}");
+        assert!(details["closed_revision"].is_null(), "{details}");
+        let session = mcp
+            .read_app_resource_payload("graph", &opened.session_id)
+            .await
+            .expect("visible graph");
+        assert_eq!(&session["selected_edge"], details);
+    }
+
+    #[tokio::test]
+    async fn expansion_keeps_the_graph_cutoff() {
+        let (mcp, mut args, _) = graph_pair().await;
+        args["action"] = json!("expand_neighbors");
+        args["direction"] = json!("both");
+        mcp.app_command(Parameters(
+            serde_json::from_value(args.clone()).expect("expand"),
+        ))
+        .await
+        .expect("expand the historical graph");
+        let graph = mcp
+            .read_app_resource_payload("graph", args["session_id"].as_str().expect("session"))
+            .await
+            .expect("read expanded graph");
+        assert_eq!(graph["expansions"][0]["edges"], json!([]));
+        assert_eq!(
+            parse_datetime(graph["target"]["as_of"].as_str().expect("cutoff")),
+            parse_datetime("2000-02-01T00:00:00Z")
+        );
+    }
+
+    #[tokio::test]
+    async fn edge_details_respect_the_graph_cutoff() {
+        let (mcp, mut args, edge) = graph_pair().await;
+        args["action"] = json!("open_edge_details");
+        args["target_id"] = json!(edge);
+        let Err(ToolFailure::Execution(hidden)) = mcp
+            .app_command(Parameters(
+                serde_json::from_value(args.clone()).expect("edge"),
+            ))
+            .await
+        else {
+            panic!("expected a hidden edge")
+        };
+        args["target_id"] = json!("edge:missing");
+        let Err(ToolFailure::Execution(missing)) = mcp
+            .app_command(Parameters(
+                serde_json::from_value(args).expect("missing edge"),
+            ))
+            .await
+        else {
+            panic!("expected a missing edge")
+        };
+        assert_eq!(hidden.message, missing.message);
+        assert_eq!(hidden.data, missing.data);
+        let data = hidden.data.expect("actionable error");
+        assert!(
+            !data["guidance"]
+                .as_str()
+                .expect("guidance")
+                .contains("assemble_context")
+        );
+    }
+
+    #[tokio::test]
+    async fn disconnected_endpoints_do_not_produce_a_path_summary() {
+        let (mcp, graph, _) = graph_pair().await;
+        let args = json!({"session_id":graph["session_id"],"action":"use_path_as_context"});
+        let reply = mcp
+            .app_command(Parameters(serde_json::from_value(args).expect("path")))
+            .await;
+        assert!(matches!(reply, Err(ToolFailure::Execution(_))));
+    }
+
+    async fn expect_refusal(mcp: &MemoryMcp, args: Value, field: &str) {
+        let reply = mcp
+            .open_app(Parameters(serde_json::from_value(args).expect("arguments")))
+            .await;
+        let Err(ToolFailure::Execution(err)) = reply else {
+            panic!("expected a tool error for {field}")
+        };
+        assert!(err.message.contains(field), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn missing_vertex_cannot_supply_a_zero_length_path() {
+        let mcp = create_test_mcp().await.with_operator_catalog();
+        let args = json!({"app":"graph","from_entity_id":"entity:missing","to_entity_id":"entity:missing"});
+        let opened = mcp
+            .open_app(Parameters(serde_json::from_value(args).expect("graph")))
+            .await
+            .expect("graph")
+            .0
+            .result;
+        assert_eq!(opened.fallback["graph"]["path_found"], false);
+        assert_eq!(opened.fallback["graph"]["nodes"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn unknown_diff_target_cannot_look_like_an_empty_comparison() {
+        let mcp = create_test_mcp().await.with_operator_catalog();
+        expect_refusal(
+            &mcp,
+            json!({"app":"diff","target_type":"enttiy",
+           "as_of_left":"2020-01-01T00:00:00Z","as_of_right":"2021-01-01T00:00:00Z"}),
+            "target_type",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn scoped_diff_requires_a_target_id() {
+        let mcp = create_test_mcp().await.with_operator_catalog();
+        expect_refusal(
+            &mcp,
+            json!({"app":"diff","target_type":"fact",
+           "as_of_left":"2020-01-01T00:00:00Z","as_of_right":"2021-01-01T00:00:00Z"}),
+            "target_id",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn malformed_graph_date_cannot_select_the_present() {
+        let mcp = create_test_mcp().await.with_operator_catalog();
+        expect_refusal(
+            &mcp,
+            json!({"app":"graph","from_entity_id":"entity:a",
+            "to_entity_id":"entity:b","as_of":"bad-date"}),
+            "as_of",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn inspector_does_not_label_live_records_as_historical() {
+        let mcp = create_test_mcp().await.with_operator_catalog();
+        let target = create_test_entity(&mcp, "Elm").await;
+        expect_refusal(
+            &mcp,
+            json!({"app":"inspector","target_type":"entity",
+            "target_id":target,"as_of":"2000-02-01T00:00:00Z"}),
+            "as_of",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn diff_cannot_fall_back_to_valid_time_on_an_unknown_axis() {
+        let mcp = create_test_mcp().await.with_operator_catalog();
+        expect_refusal(
+            &mcp,
+            json!({"app":"diff","as_of_left":"2020-01-01T00:00:00Z",
+            "as_of_right":"2021-01-01T00:00:00Z","time_axis":"other"}),
+            "time_axis",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn unrepresentable_lifetime_is_rejected_before_review_ingestion() {
+        let db = crate::service::mock_db::MockDbClient::new().expect_no_query();
+        let service = MemoryService::new(Arc::new(db), "org".into(), "warn".into(), 50, 100)
+            .expect("service");
+        let mcp = MemoryMcp::new(service).with_operator_catalog();
+        expect_refusal(
+            &mcp,
+            json!({"app":"ingestion_review","source_text":"Orchid update.",
+            "ttl_seconds":i64::MAX}),
+            "ttl_seconds",
+        )
+        .await;
+    }
+}
+
 #[cfg(feature = "mcp-apps")]
 async fn create_test_entity(mcp: &MemoryMcp, canonical_name: &str) -> String {
     crate::service::memory_container_shims::memory_capabilities_resolve::ResolveCapability::resolve_from_service(
@@ -234,7 +534,13 @@ async fn app_command_reports_transient_graph_failure_as_tool_error() {
             crate::service::apps::session::AppSessionState {
                 app: "graph".into(),
                 expires_at: None,
-                payload: json!({}),
+                payload: json!({
+                    "target":{"from_entity_id":"entity:a","to_entity_id":"entity:b",
+                        "max_depth":1,"as_of":"2026-01-01T00:00:00Z"},
+                    "graph":{"path_found":false,"nodes":[],"edges":[],"hop_count":0},
+                    "neighbors":{"from":{},"to":{}},
+                    "selected_edge":null,"context_preview":null,"expansions":[]
+                }),
             },
         )
         .await;
@@ -478,6 +784,19 @@ async fn withdrawn_graph_blocks_details() {
     )
     .expect("params");
     assert!(mcp.app_command(Parameters(params)).await.is_err());
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn withdrawn_graph_blocks_expansion_of_a_cached_path() {
+    let (mcp, graph, session, _) = withdrawn_graph().await;
+    let params = serde_json::from_value(
+        json!({"session_id":session,"action":"expand_neighbors","target_id":graph.from_entity_id,"direction":"both"}),
+    ).expect("expand");
+    assert!(matches!(
+        mcp.app_command(Parameters(params)).await,
+        Err(ToolFailure::Execution(_))
+    ));
 }
 
 #[cfg(feature = "mcp-apps")]
@@ -1354,29 +1673,6 @@ fn normalize_public_app_name_maps_all_known_apps() {
         Some("graph")
     );
     assert_eq!(MemoryMcp::normalize_public_app_name("unknown_app"), None);
-}
-
-#[cfg(feature = "mcp-apps")]
-#[test]
-fn enrich_session_payload_adds_meta_with_expiry() {
-    let payload = json!({"data": "value"});
-    let enriched = enrich_session_payload("inspector", "ses:1", Some(3600), payload);
-    assert_eq!(enriched["app"], "inspector");
-    assert_eq!(enriched["session_id"], "ses:1");
-
-    assert!(enriched["meta"]["expires_at"].is_string());
-    assert_eq!(enriched["meta"]["ttl_seconds"], 3600);
-    assert_eq!(enriched["data"], "value");
-}
-
-#[cfg(feature = "mcp-apps")]
-#[test]
-fn enrich_session_payload_handles_no_ttl() {
-    let payload = json!({});
-    let enriched = enrich_session_payload("diff", "ses:2", None, payload);
-    assert_eq!(enriched["app"], "diff");
-    assert_eq!(enriched["meta"]["ttl_seconds"], serde_json::Value::Null);
-    assert!(enriched["meta"]["expires_at"].is_null());
 }
 
 #[test]

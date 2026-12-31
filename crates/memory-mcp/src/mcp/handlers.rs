@@ -843,7 +843,7 @@ impl MemoryMcp {
     #[tool(
         title = "Open a memory app",
         output_schema = schema_for_output::<OperatorOutput<OpenAppResult>>(),
-        description = "Create a session to inspect records, compare dates, review ingestion, manage lifecycle or explore a graph. Use the returned session_id with app_command. Read resource_uri with the same credential.",
+        description = "Open an operator session. Inspector shows current records, diff compares facts, graph pins one cutoff. Ingestion review with source_text stores a draft immediately. Use session_id with app_command and read resource_uri with the same credential.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -870,6 +870,13 @@ impl MemoryMcp {
                 let timer = Instant::now(); // open_app
                 let app = Self::normalize_public_app_name(&p.app)
                     .ok_or_else(|| Self::invalid_params(format!("Unknown app: {}", p.app)))?;
+
+                if app != "graph" && p.as_of.is_some() {
+                    return Err(Self::invalid_params("as_of is available only for graph. Use diff to compare historical facts.").into());
+                }
+                if app != "diff" && (p.time_axis.is_some() || p.as_of_left.is_some() || p.as_of_right.is_some()) {
+                    return Err(Self::invalid_params("time_axis, as_of_left and as_of_right are available only for diff.").into());
+                }
 
                 self.service.log_tool_event(
                     "open_app.start",
@@ -920,7 +927,7 @@ impl MemoryMcp {
     #[tool(
         title = "Run a memory app command",
         output_schema = schema_for_output::<OperatorOutput<AppCommandResult>>(),
-        description = "Run an action available in the open session. Committing a review writes both approved and edited items. Preview supported changes and obtain approval before setting confirmed. Use close_session when finished.",
+        description = "Run an action for this session. Committing a review writes approved and edited items. Preview supported changes and obtain approval before setting confirmed. A graph needs a visible path for use_path_as_context. Use close_session when finished.",
         annotations(
             read_only_hint = false,
             destructive_hint = true,

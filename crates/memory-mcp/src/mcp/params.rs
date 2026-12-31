@@ -13,12 +13,25 @@ pub use crate::tools::params::RecallParams;
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 #[schemars(extend("allOf"=[
+    {"if":{"required":["as_of"],"properties":{"as_of":{"type":"string"}}},
+     "then":{"properties":{"app":{"enum":["graph","graph_path"]}}}},
+    {"if":{"anyOf":[
+        {"required":["time_axis"],"properties":{"time_axis":{"type":"string"}}},
+        {"required":["as_of_left"],"properties":{"as_of_left":{"type":"string"}}},
+        {"required":["as_of_right"],"properties":{"as_of_right":{"type":"string"}}}
+    ]},"then":{"properties":{"app":{"enum":["diff","temporal_diff"]}}}},
     {"if":{"properties":{"app":{"enum":["inspector","memory_inspector"]}}},
      "then":{"required":["target_type","target_id"],"properties":{
          "target_type":{"enum":["entity","fact","episode"]},"target_id":{"type":"string"}}}},
     {"if":{"properties":{"app":{"enum":["diff","temporal_diff"]}}},
      "then":{"required":["as_of_left","as_of_right"],"properties":{
-         "as_of_left":{"type":"string"},"as_of_right":{"type":"string"}}}},
+         "as_of_left":{"type":"string"},"as_of_right":{"type":"string"}},
+         "oneOf":[
+            {"properties":{"target_type":{"enum":["all",null]},"target_id":{"type":"null"}}},
+            {"required":["target_id"],"properties":{"target_type":{"enum":["entity",null]},"target_id":{"type":"string","pattern":"^entity:.+"}}},
+            {"required":["target_type","target_id"],"properties":{"target_type":{"const":"fact"},"target_id":{"type":"string","pattern":"^fact:.+"}}},
+            {"required":["target_type","target_id"],"properties":{"target_type":{"const":"episode"},"target_id":{"type":"string","pattern":"^episode:.+"}}}
+         ]}},
     {"if":{"properties":{"app":{"enum":["graph","graph_path"]}}},
      "then":{"required":["from_entity_id","to_entity_id"],"properties":{
          "from_entity_id":{"type":"string"},"to_entity_id":{"type":"string"}}}},
@@ -34,9 +47,9 @@ pub struct OpenAppParams {
         "memory_inspector","temporal_diff","graph_path","ingestion","lifecycle_console"]))]
     pub app: String,
 
-    /// Target kind for entity/fact/episode-driven apps.
+    /// Use entity, fact or episode with a matching target_id. A diff defaults to all records without an ID, or entity with an ID.
     pub target_type: Option<String>,
-    /// Target identifier for entity/fact/episode-driven apps.
+    /// Record ID including its prefix, such as entity:atlas. Omit for a diff of all records.
     pub target_id: Option<String>,
     /// Source entity for graph navigation.
     pub from_entity_id: Option<String>,
@@ -46,13 +59,15 @@ pub struct OpenAppParams {
     pub source_text: Option<String>,
     /// Existing draft episode identifier for ingestion review.
     pub draft_episode_id: Option<String>,
-    /// Timestamp for single-timepoint views.
+    /// Graph only. ISO timestamp with an offset for both validity and recording.
+    /// Omit to use the graph opening time. Inspector always shows current records.
     pub as_of: Option<String>,
     /// Left boundary timestamp for temporal diff.
     pub as_of_left: Option<String>,
     /// Right boundary timestamp for temporal diff.
     pub as_of_right: Option<String>,
-    /// Time axis for temporal diff.
+    /// Diff only. Compare validity (valid, default) or recording time (ingested).
+    #[schemars(extend("enum"=["valid","ingested",null]))]
     pub time_axis: Option<String>,
     /// Reserved for compatibility. Has no effect.
     pub view: Option<String>,
@@ -62,7 +77,9 @@ pub struct OpenAppParams {
     pub page_size: Option<i32>,
     /// Maximum path depth for graph navigation.
     pub max_depth: Option<i32>,
-    /// Requested lifetime in seconds on stdio. HTTP uses the server lifetime policy.
+    /// Positive seconds until a representable expiry on stdio. Omit for no expiry.
+    /// HTTP sessions use the server lifetime policy.
+    #[schemars(extend("minimum"=1))]
     pub ttl_seconds: Option<i64>,
 }
 
@@ -121,7 +138,8 @@ pub struct AppCommandParams {
     pub confirmed: Option<bool>,
     /// Optional export format for diff-like actions.
     pub format: Option<String>,
-    /// Optional graph traversal direction for graph exploration commands.
+    /// Direction of expand_neighbors at the original graph cutoff.
+    #[schemars(extend("enum"=["incoming","outgoing","both",null]))]
     pub direction: Option<String>,
     /// Optional graph traversal depth for graph exploration commands.
     pub depth: Option<i32>,

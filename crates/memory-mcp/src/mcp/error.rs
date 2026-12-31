@@ -336,8 +336,7 @@ impl ParsedNotFound {
     /// Build the enriched `data` JSON value.
     fn to_data(&self) -> Value {
         let explanation = format!(
-            "The {} was not found in the database. \
-             It may have been deleted, archived, or the identifier may be incorrect.",
+            "The {} is unavailable for this request.",
             self.resource_type,
         );
 
@@ -346,10 +345,9 @@ impl ParsedNotFound {
             "guidance".into(),
             Value::String(
                 if self.resource_type == "app session" {
-                    "This app session is unknown or already closed. Open a new session with `open_app` and continue there; a session ends after `commit_review`, `cancel_review`, or `close_session`."
+                    "Check the credential and whether the session has ended. If needed, use `open_app` again. For ingestion review, reuse the existing draft ID to avoid storing another draft."
                 } else {
-                    "Verify the identifier is correct. If the record was recently archived, \
-                     try assemble_context instead to find relevant information."
+                    "Check the identifier, current access and any time bounds. Use only records visible on this connection."
                 }
                 .into(),
             ),

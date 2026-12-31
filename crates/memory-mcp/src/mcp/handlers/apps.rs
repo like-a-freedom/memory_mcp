@@ -22,20 +22,17 @@ use super::MemoryMcp;
 #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
 use crate::bootstrap::integration::provisioning_app_sessions::SessionSnapshot;
 #[cfg(feature = "mcp-apps")]
-use crate::service::apps::session::AppSessionState;
+use crate::service::apps::session::{AppSessionState, SessionLifetime, with_session_metadata};
 
 pub(super) fn resource_not_found(uri: &str) -> ErrorData {
     ErrorData::resource_not_found("Resource not found", Some(json!({"uri": uri})))
 }
 
 #[cfg(feature = "mcp-apps")]
-fn with_session_metadata(mut view: Value, state: &Value) -> Value {
-    for key in ["app", "session_id", "meta"] {
-        if let Some(value) = state.get(key) {
-            view[key] = value.clone();
-        }
+impl OpenAppParams {
+    fn lifetime(&self) -> Result<SessionLifetime, ToolFailure> {
+        SessionLifetime::new(Utc::now(), self.ttl_seconds).map_err(ToolFailure::from)
     }
-    view
 }
 
 #[cfg(test)]
@@ -134,7 +131,7 @@ impl MemoryMcp {
     pub(super) async fn create_session(
         &self,
         app: &str,
-        ttl_seconds: Option<i64>,
+        lifetime: SessionLifetime,
         payload: Value,
     ) -> Result<OpenAppResult, ToolFailure> {
         #[cfg(feature = "streamable-http")]
@@ -159,11 +156,7 @@ impl MemoryMcp {
                 .map_err(ToolFailure::from)?;
             return Ok(session::open_app_result(app, record.handle, payload));
         }
-        let (session_id, fallback) = self
-            .session_manager
-            .create(app, ttl_seconds, payload)
-            .await
-            .map_err(ToolFailure::from)?;
+        let (session_id, fallback) = self.session_manager.create(app, lifetime, payload).await;
         Ok(session::open_app_result(app, session_id, fallback))
     }
 
@@ -245,7 +238,7 @@ impl MemoryMcp {
             .map_err(|_| resource_not_found(session_id))?;
             self.service
                 .visible_graph()
-                .check_session(&state)
+                .check_session(&state, None)
                 .await
                 .map_err(|err| ToolFailure::from(err).error_data().clone())?;
         }
@@ -290,6 +283,9 @@ impl MemoryMcp {
         target_id: &str,
         as_of: Option<&str>,
     ) -> Result<Value, ToolFailure> {
+        if as_of.is_some() {
+            return Err(Self::invalid_params("Inspector shows current records. Omit as_of or use diff for historical comparisons.").into());
+        }
         let namespace = self.service.namespace_for_port();
         let (record, record_namespace) = match target_type {
             "entity" => {
@@ -361,7 +357,12 @@ impl MemoryMcp {
         as_of: Option<&str>,
         max_depth: i32,
     ) -> Result<Value, ToolFailure> {
-        let cutoff = as_of.and_then(parse_datetime).unwrap_or_else(Utc::now);
+        let cutoff = match as_of {
+            Some(raw) => parse_datetime(raw).ok_or_else(|| {
+                Self::invalid_params("as_of must be an ISO 8601 timestamp with an offset.")
+            })?,
+            None => Utc::now(),
+        };
         let store = self.service.visible_graph();
         crate::service::graph_payload(&store, from_entity_id, to_entity_id, cutoff, max_depth)
             .await
@@ -387,7 +388,7 @@ impl MemoryMcp {
         let mut opened = self
             .create_session(
                 "inspector",
-                params.ttl_seconds,
+                params.lifetime()?,
                 json!({"target":payload["target"]}),
             )
             .await?;
@@ -419,6 +420,28 @@ impl MemoryMcp {
             }),
             target_id: params.target_id.clone(),
         };
+        match (target.target_type.as_str(), target.target_id.as_deref()) {
+            ("all", None) => {}
+            ("all", Some(_)) => {
+                return Err(Self::invalid_params("Omit target_id for an all-record diff.").into());
+            }
+            (kind @ ("entity" | "episode" | "fact"), Some(id)) => {
+                crate::storage::require_record_kind(id, kind)?
+            }
+            ("entity" | "episode" | "fact", None) => {
+                return Err(Self::missing_app_field("diff", "target_id").into());
+            }
+            _ => {
+                return Err(Self::invalid_params(
+                    "Use all, entity, fact or episode for target_type.",
+                )
+                .into());
+            }
+        }
+        let time_axis = params.time_axis.as_deref().unwrap_or("valid");
+        if !matches!(time_axis, "valid" | "ingested") {
+            return Err(Self::invalid_params("Use valid or ingested for time_axis.").into());
+        }
         let range = crate::service::DiffViewRange {
             as_of_left: parse_datetime(as_of_left).ok_or_else(|| {
                 Self::invalid_params("`as_of_left` must be a valid ISO 8601 timestamp")
@@ -426,12 +449,12 @@ impl MemoryMcp {
             as_of_right: parse_datetime(as_of_right).ok_or_else(|| {
                 Self::invalid_params("`as_of_right` must be a valid ISO 8601 timestamp")
             })?,
-            time_axis: params.time_axis.clone().unwrap_or_else(|| "valid".into()),
+            time_axis: time_axis.to_owned(),
         };
         let state = json!({"target":target,"range":range,"exports":[]});
         let payload = self.diff_payload(state.clone()).await?;
         let mut opened = self
-            .create_session("diff", params.ttl_seconds, state)
+            .create_session("diff", params.lifetime()?, state)
             .await?;
         opened.fallback = with_session_metadata(payload, &opened.fallback);
         Ok(opened)
@@ -468,6 +491,7 @@ impl MemoryMcp {
         &self,
         params: &OpenAppParams,
     ) -> Result<OpenAppResult, ToolFailure> {
+        let lifetime = params.lifetime()?;
         let bundle = crate::memory::ingestion_review::prepare_ingestion_review(
             &crate::memory::ingestion_review::IngestionReviewDeps::from(self.service.as_ref()),
             crate::service::PrepareIngestionReviewRequest {
@@ -479,7 +503,7 @@ impl MemoryMcp {
         .map_err(ToolFailure::from)?;
         let payload = serde_json::to_value(&bundle)
             .map_err(|error| Self::internal_error(error.to_string()))?;
-        self.create_session("ingestion_review", params.ttl_seconds, payload)
+        self.create_session("ingestion_review", lifetime, payload)
             .await
     }
 
@@ -489,7 +513,7 @@ impl MemoryMcp {
         params: &OpenAppParams,
     ) -> Result<OpenAppResult, ToolFailure> {
         let payload = self.lifecycle_payload().await?;
-        self.create_session("lifecycle", params.ttl_seconds, payload)
+        self.create_session("lifecycle", params.lifetime()?, payload)
             .await
     }
 
@@ -514,7 +538,7 @@ impl MemoryMcp {
                 params.max_depth.unwrap_or(4).max(1),
             )
             .await?;
-        self.create_session("graph", params.ttl_seconds, payload)
+        self.create_session("graph", params.lifetime()?, payload)
             .await
     }
 

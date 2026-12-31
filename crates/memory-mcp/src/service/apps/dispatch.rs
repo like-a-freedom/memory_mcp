@@ -19,7 +19,6 @@ use crate::knowledge::graph_traversal::GraphSessionState;
 use crate::memory::ingestion_review::{apply_ingestion_review_edit, apply_ingestion_review_status};
 use crate::service::memory_container_shims::memory_lifecycle::execute_lifecycle_command;
 use crate::service::{CommitIngestionReviewRequest, IngestionReviewItem, MemoryService};
-use crate::tools::parsers::parse_datetime;
 
 /// The handler-facing dependencies a command executor needs: the parsed
 /// command, the owning service, and the session-scoped view of the world.
@@ -205,9 +204,13 @@ fn decode_graph_session(ctx: &AppContext<'_>) -> Result<GraphSessionState, ToolF
         .map_err(|error| internal(format!("invalid graph session state: {error}")))
 }
 
-fn encode_graph_session(state: &GraphSessionState) -> Result<Value, ToolFailure> {
+fn encode_graph_session(
+    ctx: &AppContext<'_>,
+    state: &GraphSessionState,
+) -> Result<Value, ToolFailure> {
     state
         .to_payload()
+        .map(|payload| super::session::with_session_metadata(payload, &ctx.payload))
         .map_err(|error| internal(format!("failed to encode graph session state: {error}")))
 }
 
@@ -258,15 +261,8 @@ async fn run_lifecycle(
             .map_err(mcp_error)?,
     )
     .map_err(|error| internal(format!("failed to encode lifecycle view: {error}")))?;
-    let enriched = crate::service::apps::session::enrich_session_payload(
-        ctx.app,
-        ctx.session_id,
-        ctx.payload
-            .get("meta")
-            .and_then(|meta| meta.get("ttl_seconds"))
-            .and_then(Value::as_i64),
-        lifecycle_value,
-    );
+    // A view refresh must not restart the session's lifetime.
+    let enriched = super::session::with_session_metadata(lifecycle_value, &ctx.payload);
     let dashboard_value = enriched.get("dashboard").cloned().unwrap_or(Value::Null);
     Ok((
         AppCommandOutcome::persist(action, enriched, true, json!({})),
@@ -648,23 +644,14 @@ fn execute_expand_neighbors<'a>(
             return Err(internal("validated app command did not match action"));
         };
         let mut state = decode_graph_session(ctx)?;
-        let cutoff = state
-            .target
-            .as_of
-            .as_deref()
-            .and_then(parse_datetime)
-            .unwrap_or_else(chrono::Utc::now);
-        let expansion = crate::service::graph_neighbor_expansion(
-            &ctx.service.visible_graph(),
-            target_id,
-            direction,
-            *depth,
-            cutoff,
-        )
-        .await
-        .map_err(mcp_error)?;
+        let graph = ctx.service.visible_graph();
+        let cutoff = graph.check_session(&state, None).await?;
+        let expansion =
+            crate::service::graph_neighbor_expansion(&graph, target_id, direction, *depth, cutoff)
+                .await
+                .map_err(mcp_error)?;
         state.expansions.push(expansion.clone());
-        let payload = encode_graph_session(&state)?;
+        let payload = encode_graph_session(ctx, &state)?;
         Ok(AppCommandOutcome::persist(
             "expand_neighbors",
             payload,
@@ -687,16 +674,12 @@ fn execute_open_edge_details<'a>(
         let AppCommand::OpenEdgeDetails { edge_id } = cmd else {
             return Err(internal("validated app command did not match action"));
         };
-        let edge = ctx
-            .service
-            .visible_graph()
-            .edge(edge_id)
-            .await
-            .map_err(mcp_error)?
-            .ok_or_else(|| invalid_params(format!("Unknown graph edge: {edge_id}")))?;
         let mut state = decode_graph_session(ctx)?;
-        state.selected_edge = edge.clone();
-        let payload = encode_graph_session(&state)?;
+        ctx.service
+            .visible_graph()
+            .select_session_edge(&mut state, edge_id)
+            .await?;
+        let payload = encode_graph_session(ctx, &state)?;
         Ok(AppCommandOutcome::persist(
             "open_edge_details",
             payload,
@@ -705,7 +688,7 @@ fn execute_open_edge_details<'a>(
                 "ok": true,
                 "message": format!("Loaded edge details for {edge_id}"),
                 "refresh_required": true,
-                "details": edge,
+                "details": state.selected_edge,
             }),
         ))
     })
@@ -722,9 +705,14 @@ fn execute_use_path_as_context<'a>(
         let mut state = decode_graph_session(ctx)?;
         ctx.service
             .visible_graph()
-            .check_session(&state)
+            .check_session(&state, None)
             .await
             .map_err(mcp_error)?;
+        if !state.graph.path_found {
+            return Err(invalid_params(
+                "No path connects these entities at the graph cutoff.",
+            ));
+        }
         let node_names = state
             .graph
             .nodes
@@ -746,7 +734,7 @@ fn execute_use_path_as_context<'a>(
             "node_names": node_names,
         });
         state.context_preview = preview.clone();
-        let payload = encode_graph_session(&state)?;
+        let payload = encode_graph_session(ctx, &state)?;
         Ok(AppCommandOutcome::persist(
             "use_path_as_context",
             payload,
