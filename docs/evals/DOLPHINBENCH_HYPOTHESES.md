@@ -703,3 +703,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H126 · question marks and quotes break matching | **No.** `Iveroak`, `Iveroak?`, `"Iveroak scaffold"` and `Iveroak scaffold?` all return 2 items. | Punctuation is ignored for these terms. The literal-term warning applies to numbers, signs and codes, not to `?` or quotes here. |
+
+## 31 December 2026 · numeric literals (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H127 · `7` also matches `A7`, `-7` and `7%` | **No.** Each query returns exactly its own note: `7` only MARKER-7, `A7` only MARKER-A7, `-7` only MARKER-M7, `7%` only MARKER-P7. | Numbers, signs and units are literal in `query`, as documented. |
