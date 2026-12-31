@@ -811,3 +811,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H144 · strict `query` marks truncated items | **No flag here.** A 1,530-character note returns 300 chars at `brief`, 1,200 at `standard`, full at `full`, with no `partial_match` or `preview_offset` on the item. | Length caps apply per detail. In this strict path truncation is not flagged on the item; verify with `detail: full` when the text matters. |
+
+## 31 December 2026 · overview excerpt window (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H145 · `overview` returns a prefix only | **No.** For a term deep in a long note, `overview` returns a 300-char excerpt starting at `preview_offset` 1106, containing the term. | Overview excerpts are term-centred. A present `preview_offset` (even 0) marks clipped text; verify by `ids` with `full` detail. |
