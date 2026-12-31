@@ -733,3 +733,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H131 · a note observed in the future is returned by default recall | **No.** Stored with `observed_at` 2030, but default hints recall returns 0 (default `valid_at` is server now). | Future-dated observations are invisible until `valid_at` reaches them. Importers must not date notes ahead of the server clock. |
+
+## 31 December 2026 · reaching future notes (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H132 · a future window shows a future note without `valid_at` | **No.** `valid_at` 2031 returns the 2030 note; a `window` 2029-2031 with default `valid_at` returns 0. | `valid_at` gates future observations; `window` alone does not override it. Both are needed to see future-dated notes. |
