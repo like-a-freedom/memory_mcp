@@ -6,10 +6,20 @@ the runner and grading. Both register in [one place](../../crates/eval-harness/s
 The [extension contract](../superpowers/specs/2026-12-14-extensible-agent-evaluation-design.md)
 defines the boundary. See [current results](README.md) and [CI scope](../operations/CI.md).
 
+Current v3 runs use [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
+over stdio. The native runner and the DolphinBench memory participant call
+`server/discover` first. Every request carries version, client identity and
+capabilities in `params._meta`. Each grant has a private, zero-TTL catalog.
+An incompatible peer invalidates the run before the first write. Keep
+archived runners and traces paired with their original protocol.
+
 ## Run locally
 
 Start at the repository root with a trusted server. Build it separately
 to keep test features out of the product. Use a fresh path for each output.
+Choose just the command for the changed workflow. One lifecycle trial is
+enough to check the live transport. Use the full target list only for a
+release or an explicit suite audit.
 
 ```sh
 cargo gc build -p memory_mcp --bin memory_mcp --locked

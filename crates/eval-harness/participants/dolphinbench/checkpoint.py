@@ -21,7 +21,7 @@ ENV = {
     "EMBEDDINGS_ENABLED": "false",
     "NER_EXTRACTOR": "regex",
 }
-PROTOCOL = "2025-11-25"
+PROTOCOL = "2026-07-28"
 TIMEOUT = 45
 
 
@@ -102,24 +102,22 @@ class Server:
         self.seq = 0
         try:
             os.set_blocking(self.child.stdin.fileno(), False)
-            reply = self.rpc(
-                "initialize",
-                {
-                    "protocolVersion": PROTOCOL,
-                    "capabilities": {},
-                    "clientInfo": {"name": "dolphin-offline", "version": "0"},
-                },
-            )
-            if reply["result"]["protocolVersion"] != PROTOCOL:
-                raise ValueError("Unexpected protocol")
-            self.rpc("notifications/initialized", {}, notify=True)
+            info = self.rpc("server/discover", {})["result"]
+            versions = info.get("supportedVersions")
+            if (
+                not isinstance(versions, list)
+                or PROTOCOL not in versions
+                or not isinstance(info.get("capabilities", {}).get("tools"), dict)
+            ):
+                raise ValueError(f"Expected MCP {PROTOCOL} with tools")
             response = self.rpc("tools/list", {})["result"]
             self.tools = response["tools"]
             expected = ["recall", "remember"] if write else ["recall"]
             if retract:
                 expected.append("retract")
-            if sorted(t["name"] for t in self.tools) != expected or response.get(
-                "nextCursor"
+            if (
+                sorted(t["name"] for t in self.tools) != expected
+                or "nextCursor" in response
             ):
                 raise ValueError("Unexpected grants")
             self.startup_ms = (monotonic() - started) * 1000
@@ -127,11 +125,22 @@ class Server:
             self.close()
             raise
 
-    def rpc(self, method, params, timeout=TIMEOUT, notify=False):
+    def rpc(self, method, params, timeout=TIMEOUT):
         self.seq += 1
-        data = {"jsonrpc": "2.0", "method": method, "params": params}
-        if not notify:
-            data["id"] = self.seq
+        meta = {
+            "io.modelcontextprotocol/protocolVersion": PROTOCOL,
+            "io.modelcontextprotocol/clientInfo": {
+                "name": "dolphin-offline",
+                "version": "1",
+            },
+            "io.modelcontextprotocol/clientCapabilities": {},
+        }
+        data = {
+            "jsonrpc": "2.0",
+            "id": self.seq,
+            "method": method,
+            "params": {**params, "_meta": meta},
+        }
         request = json.dumps(data).encode() + b"\n"
         deadline = monotonic() + timeout
         while request:
@@ -141,8 +150,6 @@ class Server:
                 raise TimeoutError(method)
             written = os.write(self.child.stdin.fileno(), request)
             request = request[written:]
-        if notify:
-            return
         frame = bytearray()
         while not frame.endswith(b"\n"):
             if not select.select(
@@ -156,14 +163,25 @@ class Server:
         reply = json.loads(frame)
         if reply.get("jsonrpc") != "2.0" or reply.get("id") != self.seq:
             raise ValueError("Unexpected MCP response")
+        if "error" not in reply and method != "tools/call":
+            result = reply.get("result")
+            if not isinstance(result, dict) or result.get("resultType") != "complete":
+                raise ValueError(f"Incomplete MCP response to {method}")
+            if result.get("cacheScope") != "private" or result.get("ttlMs") != 0:
+                raise ValueError(f"Unexpected cache policy for {method}")
         return reply
 
     def call(self, name, args, timeout=TIMEOUT):
         reply = self.rpc("tools/call", {"name": name, "arguments": args}, timeout)
         result = reply.get("result", {})
-        if "error" in reply or not isinstance(result, dict):
+        if (
+            "error" in reply
+            or not isinstance(result, dict)
+            or result.get("resultType") != "complete"
+            or not isinstance(result.get("content"), list)
+        ):
             raise ValueError("Invalid MCP response")
-        if result.get("isError") is True and isinstance(result.get("content"), list):
+        if result.get("isError") is True:
             return result
         if result.get("isError", False) is not False or not isinstance(
             result.get("structuredContent"), dict

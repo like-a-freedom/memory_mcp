@@ -6,6 +6,7 @@ use tokio::{
     process::{Child, ChildStdin, ChildStdout, Command},
 };
 
+const PROTOCOL: &str = "2026-07-28";
 const MAX_FRAME: u64 = 1024 * 1024;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "lowercase")]
@@ -109,7 +110,12 @@ impl Server {
         self.input.write_all(&bytes).await?;
         Ok(())
     }
-    async fn request(&mut self, method: &str, params: Value) -> Result<Value> {
+    async fn request(&mut self, method: &str, mut params: Value) -> Result<Value> {
+        params["_meta"] = json!({
+            "io.modelcontextprotocol/protocolVersion": PROTOCOL,
+            "io.modelcontextprotocol/clientInfo": {"name":"memory-agent-eval","version":env!("CARGO_PKG_VERSION")},
+            "io.modelcontextprotocol/clientCapabilities": {}
+        });
         self.id += 1;
         self.send(json!({"jsonrpc":"2.0","id":self.id,"method":method,"params":params}))
             .await?;
@@ -135,29 +141,31 @@ impl Server {
             }
             if frame["id"] != self.id
                 || frame.get("error").is_some()
-                || !frame["result"].is_object()
+                || frame["result"]["resultType"] != "complete"
             {
                 return Err(format!("invalid response to {method}").into());
             }
-            return Ok(frame["result"].take());
+            let result = frame["result"].take();
+            // The grant-specific Memory catalog must never be reused across runs.
+            if method != "tools/call" && (result["cacheScope"] != "private" || result["ttlMs"] != 0)
+            {
+                return Err(format!("invalid cache policy for {method}").into());
+            }
+            return Ok(result);
         }
         Err("notification limit exceeded".into())
     }
     pub async fn discover(&mut self, expected: &[Tool]) -> Result<Value> {
-        let init = self
-            .request(
-                "initialize",
-                json!({
-                    "protocolVersion":"2025-11-25","capabilities":{},
-                    "clientInfo":{"name":"memory-agent-eval","version":"1"}
-                }),
-            )
-            .await?;
-        if init["protocolVersion"] != "2025-11-25" || !init["capabilities"]["tools"].is_object() {
-            return Err("unsupported MCP handshake".into());
+        let info = self.request("server/discover", json!({})).await?;
+        if !info["supportedVersions"]
+            .as_array()
+            .is_some_and(|versions| versions.iter().any(|v| v == PROTOCOL))
+            || !info["capabilities"]["tools"].is_object()
+        {
+            return Err(
+                format!("unsupported MCP discovery: expected {PROTOCOL} with tools").into(),
+            );
         }
-        self.send(json!({"jsonrpc":"2.0","method":"notifications/initialized"}))
-            .await?;
         let mut catalog = BTreeMap::new();
         let mut cursors = BTreeSet::new();
         let mut params = json!({});
@@ -188,7 +196,10 @@ impl Server {
         let mut r = self
             .request("tools/call", json!({"name":tool,"arguments":args}))
             .await?;
-        if r["isError"] == true || !r["structuredContent"].is_object() {
+        if !matches!(r.get("isError"), None | Some(Value::Bool(false)))
+            || !r["content"].is_array()
+            || !r["structuredContent"].is_object()
+        {
             return Err("MCP tool failure or missing structured content".into());
         }
         let body = r["structuredContent"].take();

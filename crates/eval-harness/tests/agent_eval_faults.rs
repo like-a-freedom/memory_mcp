@@ -25,16 +25,26 @@ fn discovery(tail: &str, cursor: &str, old: &str, new: &str) -> (i32, Value, Str
     fs::write(&profile, config.to_string()).unwrap();
     let script = r#"#!/bin/sh
 set -eu
+check_frame() {
+    case "$1" in *'"io.modelcontextprotocol/protocolVersion":"2026-07-28"'*) ;; *) exit 8;; esac
+    case "$1" in *'"io.modelcontextprotocol/clientInfo":{'*) ;; *) exit 8;; esac
+    case "$1" in *'"io.modelcontextprotocol/clientCapabilities":{}'*) ;; *) exit 8;; esac
+    case "$1" in *"\"method\":\"$2\""*) ;; *) exit 8;; esac
+}
 read -r request
-echo '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}}}}'
-read -r initialized
+check_frame "$request" server/discover
+echo '{"jsonrpc":"2.0","id":1,"result":{"supportedVersions":["2026-07-28"],"resultType":"complete","cacheScope":"private","ttlMs":0,"capabilities":{"tools":{}}}}'
 read -r list
-echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"remember","inputSchema":{"type":"object","properties":{"items":{"type":"array"}},"required":["items"]}}],"nextCursor":"page2"}}'
+check_frame "$list" tools/list
+echo '{"jsonrpc":"2.0","id":2,"result":{"resultType":"complete","cacheScope":"private","ttlMs":0,"tools":[{"name":"remember","inputSchema":{"type":"object","properties":{"items":{"type":"array"}},"required":["items"]}}],"nextCursor":"page2"}}'
 read -r list
-echo '{"jsonrpc":"2.0","id":3,"result":{"tools":[{"name":"recall","inputSchema":{"type":"object","properties":{"query":{"type":"string"},"ids":{"type":"array"},"cursor":{"type":"string"}}}}]}}'
+check_frame "$list" tools/list
+echo '{"jsonrpc":"2.0","id":3,"result":{"resultType":"complete","cacheScope":"private","ttlMs":0,"tools":[{"name":"recall","inputSchema":{"type":"object","properties":{"query":{"type":"string"},"ids":{"type":"array"},"cursor":{"type":"string"}}}}]}}'
 read -r write
-echo '{"jsonrpc":"2.0","id":4,"result":{"structuredContent":{"results":[{"status":"stored","id":"src_example","index":0}]}}}'
+check_frame "$write" tools/call
+echo '{"jsonrpc":"2.0","id":4,"result":{"resultType":"complete","content":[],"structuredContent":{"results":[{"status":"stored","id":"src_example","index":0}]}}}'
 read -r query
+check_frame "$query" tools/call
 case "$query" in *src_example*|*SQLite*) exit 7;; esac
 "#;
     let script = script.replace("page2", cursor).replace(old, new);
@@ -56,7 +66,7 @@ case "$query" in *src_example*|*SQLite*) exit 7;; esac
 #[test]
 fn missing_fact_after_completed_search_fails_quality() {
     let (code, r, _) = exercise(
-        r#"echo '{"jsonrpc":"2.0","id":5,"result":{"structuredContent":{"coverage":"complete","items":[]}}}'"#,
+        r#"echo '{"jsonrpc":"2.0","id":5,"result":{"resultType":"complete","content":[],"structuredContent":{"coverage":"complete","items":[]}}}'"#,
     );
     assert_eq!(code, 1);
     assert_eq!(r["verdict"], "quality_failed");
@@ -64,7 +74,7 @@ fn missing_fact_after_completed_search_fails_quality() {
 #[test]
 fn invalid_coverage_is_not_a_quality_measurement() {
     let (code, _, _) = exercise(
-        r#"echo '{"jsonrpc":"2.0","id":5,"result":{"structuredContent":{"coverage":"bogus","items":[]}}}'"#,
+        r#"echo '{"jsonrpc":"2.0","id":5,"result":{"resultType":"complete","content":[],"structuredContent":{"coverage":"bogus","items":[]}}}'"#,
     );
     assert_eq!(code, 2);
 }
@@ -82,6 +92,19 @@ fn empty_cursor_invalidates_catalog_before_writes() {
     let (code, _, events) = peer("exit 7", "");
     assert_eq!(code, 2);
     assert!(events.contains("invalid discovery pagination"));
+    assert!(!events.contains("src_example"));
+}
+
+#[test]
+fn incompatible_protocol_stops_before_writes() {
+    let (code, _, events) = discovery(
+        "exit 7",
+        "page2",
+        r#""supportedVersions":["2026-07-28"]"#,
+        r#""supportedVersions":["2025-11-25"]"#,
+    );
+    assert_eq!(code, 2);
+    assert!(events.contains("unsupported MCP discovery"));
     assert!(!events.contains("src_example"));
 }
 

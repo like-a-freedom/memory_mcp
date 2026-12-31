@@ -14,7 +14,8 @@ participant. The capture scripts read the release from the server's
 program name and version before using a store, record the executable
 digest and reject a changed binary. Use an unused output directory.
 Keep old task grades, model budgets and frozen inputs with their
-original revisions.
+original revisions. New memory calls use [MCP 2026-07-28](ADDING_A_SUITE.md).
+The pinned upstream application runner keeps its own protocol.
 
 In the binding studies, pass the same `--server-sha256` for all arms
 of a registered comparison, including the offline report. The owner

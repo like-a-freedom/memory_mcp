@@ -22,11 +22,35 @@ class Contract(unittest.TestCase):
         from checkpoint import Server
 
         peer = Mock()
-        refusal = {"isError": True, "content": [{"type": "text", "text": "invalid"}]}
-        success = {"structuredContent": {"items": []}}
+        refusal = {
+            "resultType": "complete",
+            "isError": True,
+            "content": [{"type": "text", "text": "invalid"}],
+        }
+        success = {
+            "resultType": "complete",
+            "content": [],
+            "structuredContent": {"items": []},
+        }
         peer.rpc.side_effect = [{"result": refusal}, {"result": success}]
         self.assertEqual(Server.call(peer, "recall", {}), refusal)
         self.assertEqual(Server.call(peer, "recall", {"query": "Atlas"}), success)
+
+    def test_incomplete_response_cannot_count_as_evidence(self):
+        from unittest.mock import Mock
+
+        from checkpoint import Server
+
+        peer = Mock()
+        peer.rpc.return_value = {
+            "result": {
+                "resultType": "input_required",
+                "content": [],
+                "structuredContent": {"items": []},
+            }
+        }
+        with self.assertRaises(ValueError):
+            Server.call(peer, "recall", {"query": "Atlas"})
 
     def test_missing_source(self):
         self.assertEqual(observe("s", {"items": []}), "unavailable")
@@ -109,9 +133,23 @@ class Contract(unittest.TestCase):
                 Server,
                 "rpc",
                 side_effect=[
-                    {"result": {"protocolVersion": PROTOCOL}},
-                    None,
-                    {"result": {"tools": [{"name": "recall"}]}},
+                    {
+                        "result": {
+                            "supportedVersions": [PROTOCOL],
+                            "capabilities": {"tools": {}},
+                            "resultType": "complete",
+                            "cacheScope": "private",
+                            "ttlMs": 0,
+                        }
+                    },
+                    {
+                        "result": {
+                            "tools": [{"name": "recall"}],
+                            "resultType": "complete",
+                            "cacheScope": "private",
+                            "ttlMs": 0,
+                        }
+                    },
                 ],
             ),
         ):
