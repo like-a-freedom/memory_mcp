@@ -661,3 +661,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H119 · `from` after or equal to `before` returns an empty set | **No.** Both return `invalid_arguments`. | Inverted or empty ranges are rejected, not treated as empty matches. |
+
+## 31 December 2026 · strict argument shape (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H120 · unknown fields or a date-only `valid_at` are ignored | **No.** Both return `invalid_arguments`. | Recall arguments are strict: unknown fields and non-RFC 3339 `valid_at` are rejected. Clients must not send `namespace` or other transport fields. |
