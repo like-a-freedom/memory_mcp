@@ -763,3 +763,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H136 · `valid_at` before the note's `valid_from` hides it | **No.** Returned at day 200, 300 and 301 alike. | `valid_from` is not enforced as a validity gate in these recalls. Do not rely on it for time-travel queries. |
+
+## 31 December 2026 · `snapshot` with `valid_at` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H137 · `snapshot` can be combined with a new `valid_at` | **No.** Returns `invalid_arguments`. | A snapshot pins its own cutoffs. To change `valid_at`, start a fresh recall. |
