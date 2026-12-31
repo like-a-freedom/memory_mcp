@@ -793,3 +793,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H141 · `ids` can be combined with `query` or `hints` | **No.** Both return `invalid_arguments`. | `ids` is an exclusive selector, like `cursor`. Verification uses `ids` alone (plus optional `snapshot`/`window`). |
+
+## 31 December 2026 · `include_partial` with `hints` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H142 · `include_partial` works with `hints` | **No.** Returns `invalid_arguments`. | `include_partial` is query-only, as documented. Hints searches always use the partial-match path. |
