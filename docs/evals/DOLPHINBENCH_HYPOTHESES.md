@@ -631,3 +631,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H114 · a 65-item `remember` batch is partially stored | **No.** Returns `invalid_arguments`; nothing is stored (recall returns 0). | Batches are all-or-nothing at the 64 limit. Splitting is required; no partial writes. |
+
+## 31 December 2026 · per-item batch results (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H115 · one bad item rejects the whole batch | **No.** A 3-item batch with a whitespace-only middle item stores items 0 and 2 and rejects item 1 with `invalid_content`. | Item-level failures are reported per index. Only batch-level problems (count, size) reject everything (H114). |
