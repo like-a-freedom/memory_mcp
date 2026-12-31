@@ -949,3 +949,33 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H167 · `based_on` accepts any id string | **No.** Returns per-item `reference_unavailable`. | Evidence links must point at stored sources. Dangling references are rejected at write time. |
+
+## 31 December 2026 · identity aliases (graph, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H168 · an asserted alias finds notes that only use the canonical name | **Yes, via the declared name.** With `identity: {name: "Iveroak", aliases: ["Ive"]}`, `query: "Ive"` returns both notes mentioning `Iveroak`, including one with no identity assertion, and the response reports `subject.Resolved` with the binding. When the notes contain neither name nor alias, `query: "Ive"` returns 0. | Alias resolution expands to the declared name for lexical matching; it does not make unrelated text findable. Names resolve only where the content states them. |
+
+## 31 December 2026 · shared alias across identities (graph, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H169 · the same alias on two names picks one | **No.** `Ive` on both `Iveroak` and `Durandel` makes `query: "Ive"` and `hints: "Ive scaffold"` return 0 items with `ambiguous_subject` and guidance to confirm the intended identity. Canonical names still match nothing because their notes omit the names. | The alias graph is a namespace, not a synonym soup. Ambiguous aliases must be disambiguated by a unique name or the caller's confirmation. |
+
+## 31 December 2026 · identity assertion validation (graph, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H170 · empty, duplicate or self aliases are accepted | **No.** Empty aliases, alias equal to name after normalization, duplicate aliases and blank name all return per-item `invalid_identity` on `identity`. An unknown field inside `identity` returns `invalid_item` on `identity`. | Identity assertions require a name and at least one distinct nonblank alias. Invalid assertions are rejected per item without failing siblings. |
+
+## 31 December 2026 · `based_on` visibility (graph, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H171 · evidence links survive to `recall` | **Yes.** `ids` and `query` detail `full` return `attribution.based_on` with the cited source id and add `unverified_basis` to `limitations`. | `based_on` is visible provenance, not a verified derivation. Callers must still check the cited source. |
+
+## 31 December 2026 · `based_on` co-retrieval (graph, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H172 · a `based_on` link pulls the cited source into search results | **No.** Querying a term unique to C returns only C (with its `based_on` attribution); querying only A returns A; a shared term returns both because both contain it, not because of the link. | Links are provenance metadata for recall, not traversal edges. The graph does not expand search results along `based_on`. |
