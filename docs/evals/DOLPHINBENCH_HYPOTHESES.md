@@ -691,3 +691,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H124 · retracting twice errors | **No.** First call: `retracted`. Second call: `already_retracted`. | `retract` is idempotent by status. Clients can retry safely. |
+
+## 31 December 2026 · duplicate hint words (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H125 · repeated hint words change the result or error | **No.** `scaffold`, `scaffold scaffold` and `scaffold foreman foreman` all return 8 items. | Hint duplicates are tolerated. Distinctness guidance is about coverage, not validity. |
