@@ -541,3 +541,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H99 · a long correction (40 repeated topic phrases) rescues itself | **No.** Short and long C at day 300: hints first 8 are repetitions in both. | Length and repeated topic terms do not override write position. |
+
+## 31 December 2026 · reverse date order (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H100 · writing newest dates first surfaces the mid-history notes | **No.** Descending-date writes (C and A mid-sequence, ~300 writes after each): hints first 8 are repetitions. | The effect tracks writes after the note, in either direction. Reversing the import alone does not rescue mid-history notes; it only moves which end is buried (see H68). |
