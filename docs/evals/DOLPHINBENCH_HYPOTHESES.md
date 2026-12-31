@@ -673,3 +673,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H121 · an unknown id errors the whole `ids` recall | **No.** A fake id returns a placeholder item with `status: unavailable`; real ids in the same call still return content. An empty `ids` list returns `invalid_arguments`. | Unknown ids are per-item `unavailable`, not errors. Callers must check each item's status instead of assuming a returned item has content. |
+
+## 31 December 2026 · duplicate `ids` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H122 · duplicate ids are deduplicated | **No.** `[id, id]` returns 2 items. | `ids` preserves the request list. Callers should deduplicate before calling. |
