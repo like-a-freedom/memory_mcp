@@ -643,3 +643,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H116 · a calendar date is accepted as `observed_at` | **No.** Date-only returns `invalid_timestamp` per item; RFC 3339 with offset stores. | Importers must emit full instants. Date-only sources are silently dropped per item, not converted. |
+
+## 31 December 2026 · date-only window bounds (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H117 · window bounds accept calendar dates | **Yes.** `from`/`before` as `YYYY-MM-DD` return the same 2 items (including C) as instant bounds, echoed as midnight UTC. | Window bounds are date-friendly, unlike `observed_at` (H116). A note at 09:00 falls inside its calendar day either way. |
