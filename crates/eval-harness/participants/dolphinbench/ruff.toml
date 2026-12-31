@@ -1,0 +1,2 @@
+# DolphinBench runs with this directory on PYTHONPATH, including from the workspace root.
+src = ["."]
