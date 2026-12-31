@@ -757,3 +757,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H135 · a note with future `valid_from` is hidden until then | **No.** With past `observed_at` and `valid_from` 2030, default recall returns it (n=1). | `valid_from` does not gate visibility here; `observed_at` vs `valid_at` does (H131/H132). |
+
+## 31 December 2026 · `valid_at` before `valid_from` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H136 · `valid_at` before the note's `valid_from` hides it | **No.** Returned at day 200, 300 and 301 alike. | `valid_from` is not enforced as a validity gate in these recalls. Do not rely on it for time-travel queries. |
