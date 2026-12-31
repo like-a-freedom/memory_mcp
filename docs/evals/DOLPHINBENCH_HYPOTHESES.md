@@ -697,3 +697,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H125 · repeated hint words change the result or error | **No.** `scaffold`, `scaffold scaffold` and `scaffold foreman foreman` all return 8 items. | Hint duplicates are tolerated. Distinctness guidance is about coverage, not validity. |
+
+## 31 December 2026 · punctuation in `query` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H126 · question marks and quotes break matching | **No.** `Iveroak`, `Iveroak?`, `"Iveroak scaffold"` and `Iveroak scaffold?` all return 2 items. | Punctuation is ignored for these terms. The literal-term warning applies to numbers, signs and codes, not to `?` or quotes here. |
