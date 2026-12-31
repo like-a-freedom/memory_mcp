@@ -22,13 +22,19 @@ def replay_binary(path):
         raise ValueError("Replay binary changed")
 
 
-@contextmanager
 def current_binary(path, *, expected_sha256=None):
-    """Require the checked-out release for new observations, never for a baseline."""
+    """Require the checked-out release for new observations."""
+    return checked_binary(
+        path, version=workspace_version(), expected_sha256=expected_sha256
+    )
+
+
+@contextmanager
+def checked_binary(path, *, version, expected_sha256=None):
+    """Check the selected release and digest before collection or frozen replay."""
     with replay_binary(path) as digest:
         if expected_sha256 is not None and digest != expected_sha256:
             raise ValueError("Unexpected server binary")
-        version = workspace_version()
         identity = subprocess.check_output(
             [path, "--version"], env={}, text=True, timeout=10
         ).strip()

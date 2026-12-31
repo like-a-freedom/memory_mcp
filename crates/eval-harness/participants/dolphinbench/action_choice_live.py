@@ -21,7 +21,7 @@ from native_codex import COUNTERS, NativeTurn, ToolLimit, repeated_usage, replay
 from native_transport import preflight
 from pilot import UPSTREAM
 from release import HERE, PIN, sha
-from replay_evidence import current_binary
+from replay_evidence import checked_binary, current_binary
 from study import agents, isolated_env
 
 LIMIT = 8
@@ -81,12 +81,21 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def plan(binary, cli):
+def plan(binary, cli, *, replay_plan=None):
     rows = panel()
     if len(set(rows)) != 96 or len(rows) * len(ARMS) * LIMIT > 1600:
         raise ValueError("Invalid panel or reservation")
-    with current_binary(binary) as build:
-        return {
+    if replay_plan is None:
+        check = current_binary(binary)
+    else:
+        # The original controller only admitted 3.5.0 and omitted the version field.
+        check = checked_binary(
+            binary,
+            version=replay_plan.get("server_version", "3.5.0"),
+            expected_sha256=replay_plan["binary"],
+        )
+    with check as build:
+        design = {
             "cases": [asdict(row) for row in rows],
             "arms": {arm: settings([], arm) for arm in ARMS},
             "project_digest": sha(INPUT),
@@ -101,6 +110,9 @@ def plan(binary, cli):
                 if not p.name.startswith("test_")
             },
         }
+    if replay_plan is not None and "server_version" not in replay_plan:
+        del design["server_version"]
+    return design
 
 
 def prepare(binary, output, design):
@@ -451,12 +463,13 @@ def main():
     if git("rev-parse", "HEAD") != PIN["commit"] or git("status", "--porcelain"):
         raise ValueError("Expected a clean pinned harness")
     sys.path.insert(0, str(UPSTREAM))
-    design = plan(binary, cli)
     if args.prepare:
-        prepare(binary, output, design)
+        prepare(binary, output, plan(binary, cli))
     else:
-        files = inventory(output / "db")
         frozen = read(output / "plan.json")
+        registration = frozen if args.replay else None
+        design = plan(binary, cli, replay_plan=registration)
+        files = inventory(output / "db")
         transition = output / "continuation.json"
         previous = frozen["scripts"]
         if frozen != {
@@ -503,7 +516,7 @@ def main():
                         reserved=reserved if args.resume else None,
                     )
                 )
-        if plan(binary, cli) != design:
+        if plan(binary, cli, replay_plan=registration) != design:
             raise ValueError("Executable drift")
         replay(output, reserved)
 

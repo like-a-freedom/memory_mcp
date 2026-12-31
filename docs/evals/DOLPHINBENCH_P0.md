@@ -22,6 +22,26 @@ study also writes `server.json` before the first store and checks it
 against the completed manifest on replay. A comparison that explicitly
 uses an older baseline can still pin that executable separately.
 
+### Replay a registered study
+
+Use the controller revision that produced the archive. Replay verifies
+the recorded script hashes, so changing only the binary cannot restore
+an earlier controller. Use a copy of the private journal and run only
+the linked study's `--replay` command.
+
+| Study | Controller revision |
+|---|---|
+| [Action choice](ACTION_CHOICE.md#reproduction) | `dc91defb` after the registered continuation |
+| [First search](FIRST_SEARCH.md) | `c9a1eba3` |
+| [Visible binding](VISIBLE_BINDING.md) | `8320c322` |
+| [Responsibility](RESPONSIBILITY.md) | `acc92e0c` |
+| [Owner first](OWNER_FIRST.md) | `0ae3a111` |
+
+Action-choice replay checks the binary against the digest and version
+in the plan. Plans from the original protocol pin the digest and imply
+3.5.0. Preparation, execution and resumption require the workspace
+release. Replay never authorizes another model call.
+
 ## Recall regressions
 
 These checks use the Python standard library (3.11 or newer) and an
