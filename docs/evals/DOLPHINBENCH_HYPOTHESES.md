@@ -565,3 +565,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H103 · `known_at` after all writes changes the selection | **No.** Identical first item with and without `known_at` 2030. | `known_at` only excludes writes recorded after it. It cannot surface older notes. |
+
+## 31 December 2026 · misspelled project name (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H104 · a one-letter typo in the project name still matches | **No.** `Iveroax` in `query` alone, `query`+hints, or paired hints returns 0 items in all forms. | Matching is literal for the project term. A typo is a hard miss; no fuzzy fallback was observed. |
