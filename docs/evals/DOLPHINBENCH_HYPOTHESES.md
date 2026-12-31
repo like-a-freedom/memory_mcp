@@ -619,3 +619,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H112 · retrying with the same `idempotency_key` stores once | **Yes.** Both calls return the same source id; `query south` returns 1 item. | Idempotency works on the key. Without a key, identical content duplicates (H111). |
+
+## 31 December 2026 · key reuse with different content (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H113 · the same `idempotency_key` with different content overwrites | **No.** Returns `idempotency_conflict`; the second note is not stored (`query north` returns 0). | A key is bound to its first request. Reuse with changed content is rejected, not applied. |
