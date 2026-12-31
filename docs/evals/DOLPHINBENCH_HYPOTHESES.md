@@ -1,6 +1,6 @@
 # DolphinBench hypothesis log
 
-**Last updated 27 December 2026.** Start here before you repeat a study.
+**Last updated 31 December 2026.** Start here before you repeat a study.
 Each link leads to the evidence or the proposed test. A result applies
 only to the stated comparison.
 
@@ -15,7 +15,7 @@ Keep negative results. Record what changed, the control, the unit, gains and los
 unresolved cases and the decision. Reopen a question only if the new
 test can change that decision.
 
-[Task results](#task-results) · [Replays](#replays) · [Search](#search) · [Actions](#actions-and-grading)
+[Verification](#verification) · [Task results](#task-results) · [Replays](#replays) · [Search](#search) · [Actions](#actions-and-grading)
 · [Open questions](#open-questions) · [Earlier tests](#earlier-tests)
 
 ## Task results
@@ -654,7 +654,7 @@ dates returned empty windows; those runs were discarded.
 
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
-| H118 · a window without `axis` is rejected or inferred | **Silently unapplied.** Bounds without `axis` return the baseline 8 with no `window` in the reply. A bogus axis returns `invalid_arguments`. | Omitting `axis` drops the filter without an error. Callers must always set `axis` explicitly and check the echoed `window`. |
+| H118 · a window without `axis` is rejected or inferred | **Disclosed, not silent (corrected 31 December during V3).** Bounds without `axis` leave the filter unapplied and omit `window` from the reply, but the response includes `limitations` with `ambiguous_axis` and guidance that the range was not applied and to set `window.axis`. A bogus axis returns `invalid_arguments`. | Omitting `axis` never silently drops the filter: candidates are returned with partial coverage and an explicit `ambiguous_axis` limitation. Callers should set `axis` explicitly and check the echoed `window`. |
 
 ## 31 December 2026 · inverted window (offline)
 
@@ -810,7 +810,7 @@ dates returned empty windows; those runs were discarded.
 
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
-| H144 · strict `query` marks truncated items | **No flag here.** A 1,530-character note returns 300 chars at `brief`, 1,200 at `standard`, full at `full`, with no `partial_match` or `preview_offset` on the item. | Length caps apply per detail. In this strict path truncation is not flagged on the item; verify with `detail: full` when the text matters. |
+| H144 · strict `query` marks truncated items | **Flagged at page level (corrected 31 December during V6).** A 2,018-character note returns 300 characters at `brief`, 1,200 at `standard`, full at `full`. The item itself has no `partial_match` or `preview_offset`, but the page carries `limitations: ["truncated"]`, `next_source_offset` 300 or 1,200, a `cursor`, and guidance to call recall with the cursor alone. `overview` uses `source_preview` and `preview_offset` (0 when the clipped prefix starts at the original start). | Strict truncation is disclosed by page metadata and a text cursor, not by an item flag. Callers must check `limitations`/`next_source_offset`/`cursor` or request `detail: full`. |
 
 ## 31 December 2026 · overview excerpt window (offline)
 
@@ -1098,8 +1098,8 @@ dates returned empty windows; those runs were discarded.
 
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
-| H192 · omitted `include_partial` adds related partial sources when a strict query misses | **No in these small stores.** Queries with one present and one absent term (`scaffold report`, `Iveroak north`) return either the strict match or 0; omitted, `true` and `false` are identical, no `partial_match` item appears and `partial_matches_only` never appears. This matches H86/H142/H143 on larger stores. | Partial fallback does not broaden scattered-term queries in the tested layouts. Callers should not rely on `include_partial` to rescue missing terms; use `hints` or narrower subjects. |
-| H193 · `include_partial: true` reorders or mixes related sources after strict matches | **No.** Strict matches stay alone in the same order under omitted, `true` and `false`; related notes never enter. | `include_partial` is not an ordering or expansion lever here. Only `hints` marks results as `partial_match` (H153). |
+| H192 · omitted `include_partial` adds related partial sources when a strict query misses | **Partly (corrected 31 December during V7).** Two-term queries (`scaffold report`, `Iveroak north`) return either the strict match or 0 with no `partial_match`. With three descriptive terms (`Scaffold inspection report west`), omitted, `true` and `false` all return partial-only leads marked `partial_match` with `partial_matches_only` and guidance; for a nonempty strict selection only `true` adds related partial leads. | Partial fallback depends on the query layout and selection state. Callers must check `partial_match` and `partial_matches_only`; do not assume omission suppresses partial leads on a miss. |
+| H193 · `include_partial: true` reorders or mixes related sources after strict matches | **No reorder, but it does add (corrected 31 December during V7).** Strict matches stay first in the same order under omitted, `true` and `false`; on the 3-note layout `true` appends the related south note with `partial_match: true` and guidance, while omitted and `false` return only the strict note. | `include_partial: true` expands a nonempty strict selection with `partial_match` additions without reordering the strict matches. Partial results are not limited to `hints`. |
 
 ## 31 December 2026 · `ids` with a window (offline)
 
@@ -1145,10 +1145,176 @@ dates returned empty windows; those runs were discarded.
 
 ## 31 December 2026 · hypothesis collection complete (H1–H200)
 
-The offline hypothesis cycle now reaches H200. No product or evaluator
-code changed in this collection; the only repository changes are this
-journal and its corrections (H91, H92). The next phase is the
-user-requested **verification pass**: take the candidate changes and
-contract gaps identified here one by one, verify each on a dedicated
-branch with concrete tests (graph edges and bitemporal clocks first),
-record the outcome here, and only then decide what to merge.
+The collection ends at H200. The verification entries below record
+offline MCP tests. No model ran and the task score has not changed.
+
+## Verification
+
+The tests use separate branches from `b68e69ab`. V12 builds on V11 and
+V13 through V16 each extend the preceding check. The test commits below exclude journal edits.
+No branch has been selected for integration.
+
+| Check | Branch | Test commit |
+| --- | --- | --- |
+| V1 | `verify/valid-from` | `eb797685` |
+| V2 | `verify/valid-at-supersession` | `aab0d139` |
+| V3 | `verify/window-axis` | `fe388f0d` |
+| V4 | `verify/based-on-lifecycle` | `3683276a` |
+| V5 | `verify/alias-ambiguity` | `933bf559` |
+| V6 | `verify/strict-truncation` | `97b06932` |
+| V7 | `verify/include-partial` | `00ef0567` |
+| V8 | `verify/coverage` | `4489894f` |
+| V9 | `verify/alias-clocks` | `0e3e486d` |
+| V10 | `verify/pinned-dependencies` | `d44bfa5a` |
+| V11 | `verify/crowded-provenance` | `526404e7` |
+| V12 | `verify/crowded-window` | `e520beea` |
+| V13 | `verify/recording-recovery` | `a02d9ecc` |
+| V14 | `verify/recording-control` | `d52cd714` |
+| V15 | `verify/recording-split` | `601c7bc4` |
+| V16 | `verify/bounded-split` | `935375be` |
+
+### V1 · future `valid_from` on ordinary observations (H135/H136)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| V1 · future `valid_from` gates an ordinary observation | **Verified, intended; no gap.** On branch `verify/valid-from`, `agent_verify_bitemporal_valid_from.rs` stores a plain observation observed 2020-01-10 with `valid_from` 2030: `remember` returns `warning: ambiguous_valid_from`, and `recall` by id returns the source by default and at `valid_at` 2029 and 2031, while `valid_at` before `observed_at` hides it. A single structured assertion (`subject: Atlas; dimension: budget; value: 30`) accepts `valid_from` without warning. Spec: `valid_from` is the known start of validity for applicable claims; ambiguous scope keeps the hint with a warning and leaves starts unknown. `AT_REVISION` therefore uses `t_ref`/observation clock for plain observations and only gates a claim-backed source by `valid_from_hint`. | Keep the current separation. `valid_from` is claim validity, not source visibility; callers should not expect it to hide an ordinary observation. |
+
+### V2 · `valid_at` does not select a current version (H179)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| V2 · `valid_at` hides superseded observations | **Verified, intended; no gap.** On branch `verify/valid-at-supersession`, `agent_verify_bitemporal_valid_at.rs` stores `bay safety north` (observed 2020-01-10) and `bay safety south` (observed 2020-06-10). `valid_at` 2020-01-01 returns 0; 2020-03-01 returns only north; 2021-01-01 returns both with no supersession or conflict limitation. The older observation stays visible after the later one exists. | Keep the current cutoff semantics. `valid_at` bounds observation time, not a current-version pointer; callers must compare dates, conflicts and corrections themselves. |
+
+### V3 · window without `axis`, inferred axis and two clock words (H118/H184/H185)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| V3 · omitting `axis` is silently unapplied | **Contradicted H118; current behavior is disclosed.** On branch `verify/window-axis`, `agent_verify_bitemporal_window.rs` shows a window without `axis` leaves the item unfiltered and omits `window`, but returns `limitations: ["ambiguous_axis"]` and guidance containing "not applied" and "window.axis". An explicit `axis: "observation"` applies the range with `inferred: false`. A single clock word (`recorded`) infers `axis: "recording", inferred: true` and filters by that clock; two clock words (`observed recorded`) leave the range unapplied with `ambiguous_axis` and return the candidate. H118 was corrected in place. | Keep the current disclosure. The earlier H118 "silently unapplied" note was stale; callers still set `axis` explicitly and verify the echoed `window`. |
+
+### V4 · `based_on` links and withdrawal lifecycle (H121/H167/H172/H173/H175)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| V4 · `based_on` expands search or breaks withdrawal cascade | **Verified, intended; no gap.** On branch `verify/based-on-lifecycle`, `agent_verify_based_on_lifecycle.rs` shows a `based_on` citation appears under `attribution.based_on` with the `unverified_basis` limitation, but does not expand search: unique terms return only the note that contains them and a shared term returns both by text. Retracting A hides A, its dependent B and transitive C as `{status:"unavailable"}` on `ids` and removes all three from search; a later write citing A is rejected with `reference_unavailable` on `based_on` (retryable false), identical to citing an unknown id; B can still be retracted individually with `retracted`. | Keep provenance and lifecycle behavior. `based_on` is a dependency edge for withdrawal and disclosure, not a search-traversal edge; unavailable and unknown references stay indistinguishable. |
+
+### V5 · ambiguous alias across two identities (H168–H171)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| V5 · ambiguous alias returns results or insufficient guidance | **Verified, intended; no gap.** On branch `verify/alias-ambiguity`, `agent_verify_alias_ambiguity.rs` binds alias `Keeper 12` to both `Mara Hale` and `Nora Lane`. `query: "Keeper 12"`, `query` plus `hints: "gate log"`, and `hints: "Keeper 12 gate log"` all return 0 items, `subject.Ambiguous` with both identities, limitation `ambiguous_subject`, and guidance to confirm the intended identity using a unique name on the same snapshot and window. Querying the unique canonical name `Mara Hale` resolves the subject and returns the note containing that name. | Keep suppression plus guidance. The caller must disambiguate; returning candidate items before confirmation would attribute the wrong identity. |
+
+### V6 · strict query truncation disclosure (H144)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| V6 · strict `query` truncation is unmarked | **Contradicted H144; current behavior is disclosed.** On branch `verify/strict-truncation`, `agent_verify_strict_truncation.rs` stores a 2,018-character note. `brief` returns 300 characters and `standard` 1,200; both pages include `limitations: ["truncated"]`, `next_source_offset` 300 or 1,200, a `cursor`, and guidance to call recall with the cursor alone. `full` returns the whole note with no `truncated`, offset or cursor. Following the brief cursor returns the next 300 characters with `source_offset: 300` and `next_source_offset: 600`. `overview` for a prefix hit sets `preview_offset: 0` and `source_preview`. H144 was corrected in place. | Keep page-level truncation disclosure. Callers check `limitations`, `next_source_offset` or `cursor`; item-level `preview_offset`/`partial_match` are not set on strict hits. |
+
+### V7 · `include_partial` expansion and partial-only misses (H192/H193)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| V7 · `include_partial` is inert or only affects ordering | **Partly contradicted H192/H193; behavior matches the spec.** On branch `verify/include-partial`, `agent_verify_include_partial.rs` stores three scaffold notes. For `Scaffold inspection report north`, omitted and `include_partial: false` return only the strict note, while `include_partial: true` keeps it first and appends `Scaffold inspection report south tower.` with `partial_match: true` and guidance. For the miss `Scaffold inspection report west`, omitted, `true` and `false` all return the same two `partial_match` leads with `partial_matches_only` and "Only partial_match leads" guidance. H192 and H193 were corrected in place. | Keep the current contract: `include_partial` requests or suppresses additions to a nonempty strict selection; on an empty strict selection, partial-only leads are disclosed regardless of the flag. Callers check `partial_match` and `partial_matches_only`. |
+
+### V8 · distinguish search coverage from selection overflow (H149–H152)
+
+On `verify/coverage`, three MCP contract tests passed. The same snapshot
+reported `coverage: partial` for 65 matches capped at 64, an exact fit of
+64 and a single earlier observation. Only the overflow reported
+`selection_limit`. A separate empty numeric search also reported partial
+coverage and gave refinement guidance. A missing cursor does not prove
+that the search exhausted the store. Check the limits before scoring absence.
+
+### V9 · check alias resolution on both clocks (H169, H181, H195)
+
+On `verify/alias-clocks`, the MCP test `alias_clock_separates_late_knowledge_from_later_observations`
+passed. A January binding resolved Observer 47 to Mara. After a later write
+added a June binding for Nora, the same January 2021 cutoff gave two
+candidates and no items. Moving only valid time to March 2020 or restoring
+the first read's knowledge time independently recovered Mara's binding.
+Keep both cutoffs when replaying identity decisions.
+
+### V10 · verify a multi-parent withdrawal on a pinned read (H175, H183)
+
+On `verify/pinned-dependencies`, the MCP test
+`pinned_dependency_withdrawal_spares_an_independent_sibling` passed.
+The first read at 1 February 2020 returned four January observations.
+A report cited two sources and a summary cited the report. Withdrawing
+one source made that source, the report and the summary unavailable on
+the original snapshot. The independent witness remained readable. A
+second supporting edge does not keep a dependent report visible.
+
+### V11 · isolate the effect of a citation at the selection limit (H75, H91, H159)
+
+On `verify/crowded-provenance`, two paired MCP tests passed. Each store
+had a basis and 63 peers observed on 1 January 2020, then an update
+observed on 3 January. At 4 January, both `query` and `hints` admitted
+the update and excluded the basis without a link. Adding only
+`based_on: [basis]` reversed both outcomes. The update stayed readable
+by ID on the same snapshot. The test knew that ID from the write receipt.
+
+The observation queries sort by `derived ASC` before recency. H75's
+600-note result does not generalize to this boundary. Score admission
+separately for derived and direct evidence. These tests do not establish
+that promoting derived evidence improves task accuracy.
+
+### V12 · probe beyond the latest visible observation (H71, H72, H101, H200)
+
+Branch `verify/crowded-window` extends V11. Five tests passed, including
+the two original controls. A second search on the same snapshot used
+the latest visible observation plus one nanosecond as its inclusive lower
+bound. Both selectors found the excluded 3 January update without its ID
+or date as input. The hint result retained its citation to the 1 January
+basis. Both clocks stayed fixed.
+
+When the last write had the same observation time as the 64 visible
+records, the second query returned nothing. This probe can find a later
+observation. It cannot rule out a late write about the same period.
+
+### V13 · recover a later write by recording time (H88, H164, H199)
+
+On `verify/recording-recovery`, all six crowded-store tests passed.
+With identical observation times, the strict query recovered the linked
+update by starting one nanosecond after the latest visible `recorded_at`
+on the same snapshot. The observation window returned zero. The query
+used neither the update ID nor its timestamp. The returned update cited
+the basis. H88 used a different range and write order. This result is
+limited to a write later than every visible record.
+
+### V14 · move one direct observation past the update (H82, H88, H100)
+
+On `verify/recording-control`, all seven crowded-store tests passed.
+Swapping only the final two writes left the linked update outside the
+selection. The V13 recording probe now returned zero. One later direct
+observation is enough to defeat the probe. Do not treat an empty tail
+as evidence that there are no omitted updates.
+
+### V15 · split recording history at a visible timestamp (H72, H88, H101, H200)
+
+On `verify/recording-split`, all nine crowded-store tests passed. Two
+extra strict searches split the original snapshot at the upper median
+of the 64 visible recording timestamps. One window ended before the
+pivot and the other started there. The result sets were disjoint and
+contained all 65 IDs, including the omitted update, both when it was
+written second and when it was written next to last. Neither window
+reported overflow. Both clocks stayed fixed.
+
+This uses no answer key. Two windows can still overflow on a larger or
+uneven history. Measure additional calls before recommending this to agents.
+
+### V16 · bound repeated recording splits on 129 observations (H72, H88, H150)
+
+On `verify/bounded-split`, 204 MCP contract tests passed, including
+11 crowded-store cases. Workspace Clippy passed with the CI feature set.
+
+The 129 observations shared an observation time. The linked update was
+written second. Each overflowing window split at its visible upper median
+recording time, with the newer side read first. After two extra queries
+two windows still needed work. Only 32 IDs belonged to finished windows.
+After six extra queries, the finished windows contained all 129 distinct
+IDs, including the update. The initial query counts separately. Setup
+reads used to construct the store do not enter the search.
+
+This is a test-only search strategy. It assumes dated, distinct recording
+times and short overview items. It does not handle tied pivots, missing
+dates or paged slices. It gives no evidence about task scores or the
+cost of processing the extra text.
