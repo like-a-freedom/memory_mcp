@@ -877,3 +877,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H155 · `hints` matches any one term | **No.** `hints: hoist load` returns only the note with both terms, not the single-term notes. | Hints also require multiple matches here. Adding a hint can empty the result, as with `query` (H154). |
+
+## 31 December 2026 · hint count (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H156 · an unmatched hint term is ignored | **No.** `scaffold` and `scaffold foreman` return 8; `scaffold zzzznomatch` returns 0. | Every hint term must match somewhere in the note. Extra hints narrow, they do not broaden. |
