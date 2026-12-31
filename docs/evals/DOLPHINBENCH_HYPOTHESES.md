@@ -403,3 +403,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H76 · `query=project, hints=topic` admits the correction as well as hints-only | **No.** 600-note store (A day 10, C day 590), all 64 exhausted: `query+hints topic` and `hints topic+role` admit neither marker; `hints topic` alone and `query project` alone admit C only. A is admitted by none. | Requiring the project in `query` costs C here, unlike H56's 78-note set. The effect depends on crowding, not on the wording alone. Do not generalise either direction. |
+
+## 31 December 2026 · correction recency threshold (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H77 · a correction 150 or 300 days before the end still enters the 64 | **No.** 600-note stores, A day 10, C day 300/450/590, all 64 exhausted: hints-only topic admits C only at day 590; `query+hints` admits none at any position. | Admission here is sharply recency-bound: only the most recent correction survives. A server-side validity ranking would need to rescue corrections that are not the newest writes, which the current selection does not. |
