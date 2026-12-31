@@ -421,3 +421,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H79 · only the newest correction enters the 64 | **No.** 600-note store, C1 day 540 and C2 day 590: hints-only topic admits both in the 64; `query+hints` admits neither. | Recent corrections do not displace each other here. The `query` requirement, not competition between corrections, is what excludes them in this layout. |
+
+## 31 December 2026 · distinctive wording (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H80 · a unique word in the correction rescues it under generic hints | **Only if the caller supplies it.** C day 300 with `quixotic` in its text: generic `hints topic` still admits neither marker in 64; `hints topic quixotic` and `query quixotic` return C alone on page one. Without the word, all three return 0 or nothing. | Distinctiveness helps only as a caller-supplied term, same oracle limitation as windows (H72). It is not a reason to expect generic discovery to find mid-history corrections. |
