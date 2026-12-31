@@ -7,8 +7,6 @@
 //! the candidate is promoted to a `RuntimeRegressionVerified` known-good
 //! only after a successful construction + smoke inference.
 
-use std::path::PathBuf;
-
 use tempfile::TempDir;
 
 use memory_mcp::config::{ModelBackedNerConfig, NativeGlinerConfig};
@@ -19,70 +17,28 @@ use memory_mcp::service::NerBuildContext;
 use memory_mcp::service::entity_extraction_gliner as gliner;
 use memory_mcp::service::model_artifacts::{
     ArtifactRole, CapturingSink, HfArtifactFetcher, HfRevisionResolver, ModelProgressSink,
-    NerArtifactStore, PersistedArtifactState, RevisionState, RevisionStatus, SystemClock,
-    ValidationStatus, artifact_identity, persist_state, read_state,
+    NerArtifactStore, SystemClock, ValidationStatus, read_state,
 };
 
-const GLINER_FIXTURE_DIR: &str = "tests/models/ner/urchade--gliner_multi-v2.1";
-const SEEDED_REVISION: &str = "443d26d654e0324125a96bebd8e796c14ff2efe6";
-
-fn gliner_fixture_present() -> bool {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join(GLINER_FIXTURE_DIR)
-        .join("model.safetensors")
-        .is_file()
-}
-
-fn copy_fixture_into(temp: &TempDir) -> std::path::PathBuf {
-    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(GLINER_FIXTURE_DIR);
-    let store_root = temp.path().join("ner-store");
-    let rev_dir = store_root
-        .join("gliner")
-        .join("revisions")
-        .join(SEEDED_REVISION);
-    std::fs::create_dir_all(&rev_dir).expect("create revision dir");
-    for entry in std::fs::read_dir(&src).expect("read fixture") {
-        let entry = entry.expect("entry");
-        let path = entry.path();
-        if path.is_file() {
-            std::fs::copy(&path, rev_dir.join(entry.file_name())).expect("copy fixture file");
-        }
-    }
-    store_root
-}
+#[path = "common/gliner_fixture.rs"]
+mod gliner_fixture;
+use gliner_fixture::{REVISION, seed_gliner_store};
 
 #[tokio::test]
 #[ignore = "requires the local Classic GLiNER checkpoint fixture under tests/models/ner/urchade--gliner_multi-v2.1"]
 async fn candidate_is_promoted_only_after_real_construction_and_smoke_probe() {
-    if !gliner_fixture_present() {
-        eprintln!("skipping: missing Classic GLiNER fixture");
-        return;
-    }
     let temp = TempDir::new().expect("temp dir");
-    let store_root = copy_fixture_into(&temp);
-    let layout_root = store_root.join("gliner");
-    let rev_dir = layout_root.join("revisions").join(SEEDED_REVISION);
-
-    // Seed a candidate with a valid identity computed from the fixture bytes.
-    let identity = artifact_identity(
-        &rev_dir,
-        &gliner::CLASSIC_GLINER_SPEC
-            .all_requirements()
-            .copied()
-            .collect::<Vec<_>>(),
-    )
-    .expect("identity");
-    let mut state = PersistedArtifactState::new();
-    state.revisions.push(RevisionState {
-        revision: SEEDED_REVISION.to_string(),
-        artifact_identity: identity.clone(),
-        validation_status: ValidationStatus::ReleaseParityVerified,
-        revision_status: RevisionStatus::Latest,
-        activated_at: 1_700_000_000,
-        role: ArtifactRole::Candidate,
-        incompatible: None,
-    });
-    persist_state(&layout_root.join("state.json"), &state).expect("persist");
+    let store_root = seed_gliner_store(&temp, ArtifactRole::Candidate);
+    let state_path = store_root
+        .join(gliner::CLASSIC_GLINER_SPEC.extractor_id)
+        .join("state.json");
+    let staged = read_state(&state_path).expect("read staged state");
+    let candidate = staged.candidate().expect("staged candidate");
+    assert_eq!(candidate.revision, REVISION);
+    assert_eq!(
+        candidate.validation_status,
+        ValidationStatus::ReleaseParityVerified
+    );
 
     // Use the production store + clock + an inert progress sink.
     let progress: std::sync::Arc<dyn ModelProgressSink> =
@@ -122,7 +78,7 @@ async fn candidate_is_promoted_only_after_real_construction_and_smoke_probe() {
     // test below reads it from the persisted state instead.
     let fp = extractor.fingerprint();
     assert!(
-        fp.as_str().contains(SEEDED_REVISION),
+        fp.as_str().contains(REVISION),
         "the token must name the promoted revision, got {}",
         fp.as_str()
     );
@@ -133,15 +89,15 @@ async fn candidate_is_promoted_only_after_real_construction_and_smoke_probe() {
         .expect("extract");
 
     // State now records the role as KnownGood with RuntimeRegressionVerified.
-    let reloaded = read_state(&layout_root.join("state.json")).expect("read state");
+    let reloaded = read_state(&state_path).expect("read state");
     let promoted = reloaded
         .known_goods()
-        .find(|r| r.revision == SEEDED_REVISION)
+        .find(|r| r.revision == REVISION)
         .expect("promoted known-good");
     assert_eq!(promoted.role, ArtifactRole::KnownGood);
     assert_eq!(
         promoted.validation_status,
         ValidationStatus::RuntimeRegressionVerified
     );
-    assert_eq!(promoted.artifact_identity, identity);
+    assert_eq!(promoted.artifact_identity, candidate.artifact_identity);
 }

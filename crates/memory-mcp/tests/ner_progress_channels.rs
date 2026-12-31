@@ -10,57 +10,48 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use memory_mcp::service::model_artifacts::ArtifactRole;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
-const GLINER_FIXTURE_DIR: &str = "tests/models/ner/urchade--gliner_multi-v2.1";
-const SEEDED_GLINER_REVISION: &str = "443d26d654e0324125a96bebd8e796c14ff2efe6";
+#[path = "common/gliner_fixture.rs"]
+mod gliner_fixture;
+use gliner_fixture::seed_gliner_store;
 
-fn gliner_fixture_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(GLINER_FIXTURE_DIR)
+fn command(temp: &TempDir) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_memory_mcp"));
+    command.env_clear().current_dir(temp.path());
+    command
 }
 
-fn gliner_fixture_present() -> bool {
-    gliner_fixture_dir().join("model.safetensors").is_file()
-}
+struct OwnedChild(std::process::Child);
 
-/// Seeds a store root with the local GLiNER fixture as a known-good revision
-/// so the artifact store reuses the checkpoint instead of re-downloading it.
-fn seed_gliner_store(temp_dir: &TempDir) -> PathBuf {
-    use memory_mcp::service::model_artifacts::{
-        PersistedArtifactState, RevisionState, RevisionStatus, ValidationStatus, persist_state,
-    };
-    let store_root = temp_dir.path().join("ner-store");
-    let revision_dir = store_root
-        .join("gliner")
-        .join("revisions")
-        .join(SEEDED_GLINER_REVISION);
-    std::fs::create_dir_all(&revision_dir).expect("create seeded revision dir");
-    for file_name in ["gliner_config.json", "model.safetensors", "tokenizer.json"] {
-        std::fs::copy(
-            gliner_fixture_dir().join(file_name),
-            revision_dir.join(file_name),
-        )
-        .expect("copy GLiNER fixture into seeded store");
+impl OwnedChild {
+    fn wait_for_exit(&mut self, timeout: Duration) -> std::process::ExitStatus {
+        let deadline = Instant::now() + timeout;
+        loop {
+            if let Some(status) = self.0.try_wait().expect("poll child exit") {
+                return status;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "process {} did not exit within {timeout:?}",
+                self.0.id()
+            );
+            std::thread::park_timeout(Duration::from_millis(10));
+        }
     }
-    let mut state = PersistedArtifactState::new();
-    state.revisions.push(RevisionState {
-        revision: SEEDED_GLINER_REVISION.to_string(),
-        artifact_identity: "seeded-local-fixture".to_string(),
-        validation_status: ValidationStatus::RuntimeRegressionVerified,
-        revision_status: RevisionStatus::Latest,
-        activated_at: 1_700_000_000,
-        role: memory_mcp::service::model_artifacts::ArtifactRole::KnownGood,
-        incompatible: None,
-    });
-    persist_state(&store_root.join("gliner").join("state.json"), &state)
-        .expect("persist seeded state");
-    store_root
 }
 
-fn binary() -> &'static str {
-    env!("CARGO_BIN_EXE_memory_mcp")
+impl Drop for OwnedChild {
+    fn drop(&mut self) {
+        // Best effort during unwinding. The child may already have exited,
+        // and cleanup must not mask the original assertion or panic twice.
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
 }
 
 /// `memory_mcp init` must print the host snippet without ever touching a model
@@ -68,27 +59,18 @@ fn binary() -> &'static str {
 #[test]
 fn init_performs_no_model_lookup() {
     let temp = TempDir::new().expect("temp dir");
-    let output = Command::new(binary())
-        .arg("init")
-        .arg("--target")
-        .arg("vscode")
-        .env("NER_EXTRACTOR", "urchade/gliner_multi-v2.1")
-        .env("NER_CACHE_DIR", temp.path().join("absent-cache"))
-        .env_remove("NER_PROVIDER")
-        .env_remove("NER_MODEL")
-        .output()
-        .expect("run init");
-
-    assert!(
-        output.status.success(),
-        "init must succeed: {:?}",
-        String::from_utf8_lossy(&output.stderr)
+    let (status, stdout, stderr) = run_cli(
+        command(&temp)
+            .args(["init", "--target", "vscode"])
+            .env("NER_EXTRACTOR", "urchade/gliner_multi-v2.1")
+            .env("NER_CACHE_DIR", temp.path().join("absent-cache")),
+        &temp,
     );
-    let payload: serde_json::Value =
-        serde_json::from_slice(&output.stdout).expect("init stdout must be a JSON result object");
+    assert!(status.success(), "init must succeed: {stderr}");
+    let payload: Value =
+        serde_json::from_str(&stdout).expect("init stdout must be a JSON result object");
     assert_eq!(payload["target"], "vscode");
     assert_eq!(payload["mutates_files"], false);
-    let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         !stderr.contains("[ner]"),
         "init must not emit model progress: {stderr}"
@@ -99,105 +81,133 @@ fn init_performs_no_model_lookup() {
     );
 }
 
+// These tests need a real subprocess and separate access to the two streams.
+struct GlinerServer {
+    child: OwnedChild,
+    responses: mpsc::Receiver<std::io::Result<String>>,
+    stderr: PathBuf,
+}
+
+impl GlinerServer {
+    fn initialize(temp: &TempDir, cache: PathBuf, endpoint: &str, timeout: Duration) -> Self {
+        let stderr = temp.path().join("stderr");
+        let child = command(temp)
+            .arg("serve")
+            .env("RUST_LOG", "info")
+            .env("SURREALDB_EMBEDDED", "true")
+            .env("SURREALDB_DATA_DIR", temp.path().join("db"))
+            .env("EMBEDDINGS_ENABLED", "false")
+            .env("NER_EXTRACTOR", "urchade/gliner_multi-v2.1")
+            .env("NER_CACHE_DIR", cache)
+            .env("MEMORY_EVAL_NER_ARTIFACT_BASE_URL", endpoint)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(std::fs::File::create(&stderr).expect("stderr file"))
+            .spawn()
+            .expect("start stdio MCP server");
+        let mut child = OwnedChild(child);
+        let stdout = child.0.stdout.take().expect("server stdout");
+        let (sender, responses) = mpsc::channel();
+        std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines() {
+                if sender.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        let mut server = Self {
+            child,
+            responses,
+            stderr,
+        };
+        let result = server.request(
+            1,
+            "initialize",
+            json!({
+                "protocolVersion": "2025-11-25",
+                "capabilities": {},
+                "clientInfo": {"name": "progress-channels-test", "version": "1.0.0"}
+            }),
+            timeout,
+        );
+        assert!(result["protocolVersion"].is_string(), "{result}");
+        server.send(json!({"jsonrpc":"2.0", "method":"notifications/initialized"}));
+        server
+    }
+
+    fn send(&mut self, message: Value) {
+        let stdin = self.child.0.stdin.as_mut().expect("server stdin");
+        writeln!(stdin, "{message}").expect("write MCP message");
+        stdin.flush().expect("flush MCP message");
+    }
+
+    fn read_message(&self, deadline: Instant) -> Option<Value> {
+        let remaining = deadline
+            .checked_duration_since(Instant::now())
+            .expect("MCP response deadline");
+        let line = match self.responses.recv_timeout(remaining) {
+            Ok(line) => line.expect("server stdout"),
+            Err(mpsc::RecvTimeoutError::Disconnected) => return None,
+            Err(mpsc::RecvTimeoutError::Timeout) => panic!("MCP response deadline"),
+        };
+        let message: Value = serde_json::from_str(&line).expect("JSON-RPC on stdout");
+        assert_eq!(message["jsonrpc"], "2.0", "{line}");
+        Some(message)
+    }
+
+    fn request(&mut self, id: u64, method: &str, params: Value, timeout: Duration) -> Value {
+        let deadline = Instant::now() + timeout;
+        self.send(json!({"jsonrpc":"2.0", "id":id, "method":method, "params":params}));
+        while let Some(mut response) = self.read_message(deadline) {
+            if response["id"] == id {
+                assert!(
+                    response.get("error").is_none(),
+                    "{method} failed: {response}"
+                );
+                return response["result"].take();
+            }
+        }
+        panic!("server exited before answering {method}");
+    }
+
+    fn stop(mut self) -> String {
+        drop(self.child.0.stdin.take());
+        assert!(self.child.wait_for_exit(Duration::from_secs(10)).success());
+        // Check lines emitted after the last reply, including shutdown.
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while self.read_message(deadline).is_some() {}
+        std::fs::read_to_string(self.stderr).expect("server stderr")
+    }
+}
+
 /// MCP stdio: every stdout line must be valid JSON-RPC, and model progress must
 /// arrive as schema-version-1 JSON lines on stderr. Requires the local GLiNER
 /// fixture (1.1 GB) so the model-backed store actually activates.
 #[ignore = "requires the local GLiNER fixture under tests/models/ner/urchade--gliner_multi-v2.1"]
 #[test]
 fn stdio_mcp_stdout_stays_json_rpc_while_stderr_carries_progress() {
-    if !gliner_fixture_present() {
-        eprintln!("skipping: missing {}", gliner_fixture_dir().display());
-        return;
-    }
     let temp = TempDir::new().expect("temp dir");
-    let store_root = seed_gliner_store(&temp);
-    let mut child = Command::new(binary())
-        .arg("serve")
-        .env("SURREALDB_EMBEDDED", "true")
-        .env("SURREALDB_DATA_DIR", temp.path().join("db"))
-        .env("SURREALDB_DB_NAME", "memory_progress_channels")
-        .env("SURREALDB_NAMESPACE", "org")
-        .env("SURREALDB_USERNAME", "root")
-        .env("SURREALDB_PASSWORD", "root")
-        .env("EMBEDDINGS_ENABLED", "false")
-        .env("NER_EXTRACTOR", "urchade/gliner_multi-v2.1")
-        .env("NER_CACHE_DIR", store_root)
-        .env("RUST_LOG", "warn")
-        .env_remove("SURREALDB_URL")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("start stdio MCP server");
-    let mut stdin = child.stdin.take().expect("server stdin");
-    let stdout = child.stdout.take().expect("server stdout");
-    let stderr = child.stderr.take().expect("server stderr");
-
-    let (sender, responses) = mpsc::channel();
-    std::thread::spawn(move || {
-        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            let _ = sender.send(line);
-        }
-    });
-    let stderr_handle = std::thread::spawn(move || {
-        BufReader::new(stderr)
-            .lines()
-            .map_while(Result::ok)
-            .collect::<Vec<String>>()
-    });
-
-    let mut request = |id: i64, method: &str, params: serde_json::Value| {
-        let message = serde_json::json!({
-            "jsonrpc": "2.0",
-            "id": id,
-            "method": method,
-            "params": params,
-        });
-        writeln!(stdin, "{message}").expect("write MCP request");
-        stdin.flush().expect("flush MCP request");
-        loop {
-            let line = responses
-                .recv_timeout(Duration::from_mins(2))
-                .unwrap_or_else(|error| panic!("timed out waiting for MCP response {id}: {error}"));
-            let value: serde_json::Value =
-                serde_json::from_str(&line).expect("stdout line must be valid JSON-RPC");
-            if value.get("id").and_then(serde_json::Value::as_i64) == Some(id) {
-                return value;
-            }
-        }
-    };
-
-    let _initialize = request(
-        1,
-        "initialize",
-        serde_json::json!({
-            "protocolVersion": "2025-11-25",
-            "capabilities": {},
-            "clientInfo": {"name": "progress-channels-test", "version": "1.0.0"}
-        }),
+    let mut server = GlinerServer::initialize(
+        &temp,
+        seed_gliner_store(&temp, ArtifactRole::KnownGood),
+        "offline://fixture",
+        Duration::from_mins(2),
     );
-    request(2, "notifications/initialized", serde_json::json!({}));
-
-    let saved = request(
-        3,
+    let saved = server.request(
+        2,
         "tools/call",
-        serde_json::json!({
+        json!({
             "name":"remember","arguments":{"items":[{"content":"Alice Smith from OpenAI presented Project Atlas in Moscow."}]}
         }),
+        Duration::from_mins(2),
     );
     assert_eq!(
-        saved["result"]["structuredContent"]["results"][0]["status"], "stored",
+        saved["structuredContent"]["results"][0]["status"], "stored",
         "{saved}"
     );
-
-    // Every stdout line was already validated as JSON-RPC by the request loop;
-    // additionally assert the server stayed JSON-RPC-only across the session.
-    drop(stdin);
-    let _ = child.wait().expect("wait for server exit");
-
-    let stderr_lines = stderr_handle.join().expect("stderr reader finished");
+    let stderr_lines = server.stop();
     let progress = stderr_lines
-        .iter()
+        .lines()
         .filter(|line| line.contains("schema_version"))
         .collect::<Vec<_>>();
     assert!(
@@ -205,8 +215,7 @@ fn stdio_mcp_stdout_stays_json_rpc_while_stderr_carries_progress() {
         "stderr must carry schema-version JSON progress, got: {stderr_lines:?}"
     );
     for line in &progress {
-        let event: serde_json::Value =
-            serde_json::from_str(line).expect("progress line must be valid JSON");
+        let event: Value = serde_json::from_str(line).expect("progress line must be valid JSON");
         assert_eq!(
             event["schema_version"], 1,
             "progress events must carry schema_version 1: {line}"
@@ -214,107 +223,106 @@ fn stdio_mcp_stdout_stays_json_rpc_while_stderr_carries_progress() {
     }
 }
 
-/// CLI progress: the interactive path emits human-readable `[ner]` lines on
-/// stderr. Requires the local GLiNER fixture.
+fn cli_ingest(temp: &TempDir) -> Command {
+    let mut command = command(temp);
+    command
+        .args([
+            "ingest",
+            "--source-type",
+            "test",
+            "--source-id",
+            "cli-progress-1",
+        ])
+        .args([
+            "--content",
+            "Alice Smith presented Project Atlas in Moscow.",
+        ])
+        .args(["--t-ref", "2026-02-05T00:00:00Z"])
+        .env("SURREALDB_EMBEDDED", "true")
+        .env("SURREALDB_DATA_DIR", temp.path().join("db"))
+        .env("EMBEDDINGS_ENABLED", "false")
+        .env("RUST_LOG", "warn");
+    command
+}
+
+fn run_cli(command: &mut Command, temp: &TempDir) -> (std::process::ExitStatus, String, String) {
+    let out = temp.path().join("stdout");
+    let err = temp.path().join("stderr");
+    let child = command
+        .stdout(std::fs::File::create(&out).expect("stdout file"))
+        .stderr(std::fs::File::create(&err).expect("stderr file"))
+        .spawn()
+        .expect("start memory CLI");
+    let status = OwnedChild(child).wait_for_exit(Duration::from_mins(2));
+    (
+        status,
+        std::fs::read_to_string(out).expect("stdout"),
+        std::fs::read_to_string(err).expect("stderr"),
+    )
+}
+
+// ADR-0051 keeps Classic GLiNER startup local. A ready store requires no resolution.
 #[ignore = "requires the local GLiNER fixture under tests/models/ner/urchade--gliner_multi-v2.1"]
 #[test]
-fn cli_ner_progress_uses_human_readable_lines() {
-    if !gliner_fixture_present() {
-        eprintln!("skipping: missing {}", gliner_fixture_dir().display());
-        return;
-    }
+fn cli_ingest_reuses_the_local_gliner_revision_without_resolving_it() {
     let temp = TempDir::new().expect("temp dir");
-    let store_root = seed_gliner_store(&temp);
+    let (status, stdout, stderr) = run_cli(
+        cli_ingest(&temp)
+            .env("NER_EXTRACTOR", "urchade/gliner_multi-v2.1")
+            .env(
+                "NER_CACHE_DIR",
+                seed_gliner_store(&temp, ArtifactRole::KnownGood),
+            ),
+        &temp,
+    );
+    assert!(status.success(), "CLI ingest failed: {stderr}");
+    let receipt: Value = serde_json::from_str(&stdout).expect("CLI JSON receipt");
+    assert_eq!(receipt["status"], "success");
+    assert!(
+        !stderr.contains("ner.local_checkpoint.unavailable"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("[ner] gliner resolve"), "{stderr}");
+    assert!(!stderr.contains("[ner] gliner download"), "{stderr}");
+    assert!(!stderr.contains("\"schema_version\""), "{stderr}");
+}
 
-    let db_dir = temp.path().join("db");
-    let _ = std::fs::create_dir_all(&db_dir);
-    // Reuse the seeding helper's layout by ingesting through the CLI so the
-    // store activation emits progress on stderr.
-    let output = Command::new(binary())
-        .arg("ingest")
-        .arg("--source-type")
-        .arg("test")
-        .arg("--source-id")
-        .arg("cli-progress-1")
-        .arg("--content")
-        .arg("Alice Smith from OpenAI presented Project Atlas in Moscow.")
-        .arg("--t-ref")
-        .arg("2026-02-05T00:00:00Z")
-        .env("SURREALDB_EMBEDDED", "true")
-        .env("SURREALDB_DATA_DIR", &db_dir)
-        .env("SURREALDB_DB_NAME", "memory_progress_cli")
-        .env("SURREALDB_NAMESPACE", "org")
-        .env("SURREALDB_USERNAME", "root")
-        .env("SURREALDB_PASSWORD", "root")
-        .env("EMBEDDINGS_ENABLED", "false")
-        .env("NER_EXTRACTOR", "urchade/gliner_multi-v2.1")
-        .env("NER_CACHE_DIR", &store_root)
-        .env("RUST_LOG", "warn")
-        .env_remove("SURREALDB_URL")
-        .output()
-        .expect("run CLI ingest");
-
-    assert!(
-        output.status.success(),
-        "CLI ingest must succeed: {:?}",
-        String::from_utf8_lossy(&output.stderr)
+#[cfg(feature = "eval-support")]
+#[test]
+fn cli_ner_progress_uses_human_readable_lines() {
+    // Anno ONNX resolves its checkpoint during CLI startup. A non-HTTP URL
+    // exercises the resolution error without connecting to a provider.
+    let temp = TempDir::new().expect("temp dir");
+    let (status, _, stderr) = run_cli(
+        cli_ingest(&temp)
+            .env("NER_EXTRACTOR", "anno-onnx")
+            .env("MEMORY_EVAL_NER_ARTIFACT_BASE_URL", "offline://fixture"),
+        &temp,
     );
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(status.code(), Some(1), "{stderr}");
     assert!(
-        stderr.contains("[ner]"),
-        "CLI progress must be human-readable `[ner]` lines, got: {stderr}"
+        stderr.contains("cannot resolve latest revision"),
+        "{stderr}"
     );
     assert!(
-        !stderr.contains("\"schema_version\""),
-        "CLI progress must not use JSON lines: {stderr}"
+        stderr.lines().any(|line| line == "[ner] anno-onnx resolve"),
+        "{stderr}"
     );
+    assert!(!stderr.contains("[ner] anno-onnx download"), "{stderr}");
+    assert!(!stderr.contains("\"schema_version\""), "{stderr}");
 }
 
 // ── Post-readiness refresh: blocked HTTP must not delay initialize ───────
 //
-// This process test exercises the gap between MCP readiness and the start of
-// the background Classic GLiNER refresh task. A local TCP fixture accepts the
-// resolver's HEAD request and deliberately blocks it; the test asserts the
-// MCP `initialize` response arrives before the fixture unblocks, proving
-// the refresh does not consume the initialization deadline.
-
-#[cfg(all(feature = "eval-support", unix))]
-fn send_request(
-    stdin: &mut std::process::ChildStdin,
-    responses: &std::sync::mpsc::Receiver<String>,
-    id: i64,
-    method: &str,
-    params: serde_json::Value,
-    timeout: Duration,
-) -> serde_json::Value {
-    let message = serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "method": method,
-        "params": params,
-    });
-    writeln!(stdin, "{message}").expect("write MCP request");
-    stdin.flush().expect("flush MCP request");
-    loop {
-        let line = responses
-            .recv_timeout(timeout)
-            .unwrap_or_else(|err| panic!("timed out waiting for MCP response {id}: {err}"));
-        let value: serde_json::Value =
-            serde_json::from_str(&line).expect("stdout line must be valid JSON-RPC");
-        if value.get("id").and_then(serde_json::Value::as_i64) == Some(id) {
-            return value;
-        }
-    }
-}
+// The listening socket queues the resolver request. No response is
+// possible until after the MCP client has received a successful reply.
 
 #[cfg(all(feature = "eval-support", unix))]
 #[test]
 fn blocked_gliner_refresh_does_not_delay_initialize() {
     use std::io::Read;
     use std::net::TcpListener;
-    use std::sync::mpsc;
     use std::thread;
-    use std::time::Duration;
 
     // Withhold headers so both HEAD and GET requests remain blocked. Sending
     // headers with a long body would not block a HEAD resolver request.
@@ -323,128 +331,42 @@ fn blocked_gliner_refresh_does_not_delay_initialize() {
         .set_nonblocking(true)
         .expect("nonblocking listener");
     let addr = listener.local_addr().expect("addr");
-    let (gate_tx, gate_rx) = mpsc::channel::<()>();
-    let (entered_tx, entered_rx) = mpsc::channel();
-    let server_handle = thread::spawn(move || {
-        let deadline = std::time::Instant::now() + Duration::from_secs(30);
-        loop {
-            match listener.accept() {
-                Ok((mut stream, _)) => {
-                    stream
-                        .set_read_timeout(Some(Duration::from_secs(5)))
-                        .expect("read timeout");
-                    let mut buf = [0u8; 1024];
-                    assert!(stream.read(&mut buf).expect("resolver request") > 0);
-                    entered_tx.send(()).expect("report blocked resolver");
-                    gate_rx
-                        .recv_timeout(Duration::from_secs(30))
-                        .expect("release resolver only after initialize returns");
-                    return;
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    if std::time::Instant::now() >= deadline {
-                        return;
-                    }
-                    thread::sleep(Duration::from_millis(10));
-                }
-                Err(error) => panic!("accept resolver request: {error}"),
-            }
-        }
-    });
-
-    struct OwnedChild(std::process::Child);
-    impl Drop for OwnedChild {
-        fn drop(&mut self) {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
-        }
-    }
-
     let temp = TempDir::new().expect("temp");
-    let child = Command::new(binary())
-        .arg("serve")
-        // This assertion requires the refresh lifecycle INFO marker. The
-        // test process may inherit a stricter RUST_LOG filter from its caller.
-        .env("RUST_LOG", "info")
-        .env("SURREALDB_EMBEDDED", "true")
-        .env("SURREALDB_DATA_DIR", temp.path().join("db"))
-        .env("SURREALDB_DB_NAME", "memory_blocked_refresh")
-        .env("SURREALDB_NAMESPACE", "org")
-        .env("SURREALDB_USERNAME", "root")
-        .env("SURREALDB_PASSWORD", "root")
-        .env("EMBEDDINGS_ENABLED", "false")
-        .env("NER_EXTRACTOR", "urchade/gliner_multi-v2.1")
-        .env("NER_CACHE_DIR", temp.path().join("absent-cache"))
-        .env(
-            "MEMORY_EVAL_NER_ARTIFACT_BASE_URL",
-            format!("http://{addr}"),
-        )
-        .env_remove("SURREALDB_URL")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("start stdio MCP server");
-    let mut child = OwnedChild(child);
-    let child = &mut child.0;
-    let mut stdin = child.stdin.take().expect("server stdin");
-    let stdout = child.stdout.take().expect("server stdout");
-    let stderr = child.stderr.take().expect("server stderr");
-
-    let (sender, responses) = mpsc::channel();
-    thread::spawn(move || {
-        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            let _ = sender.send(line);
-        }
-    });
-    let stderr_handle = thread::spawn(move || {
-        BufReader::new(stderr)
-            .lines()
-            .map_while(Result::ok)
-            .collect::<Vec<String>>()
-    });
-
-    let initialize = send_request(
-        &mut stdin,
-        &responses,
-        1,
-        "initialize",
-        serde_json::json!({
-            "protocolVersion": "2025-11-25",
-            "capabilities": {},
-            "clientInfo": {"name": "blocked-refresh-test", "version": "1.0.0"}
-        }),
+    let server = GlinerServer::initialize(
+        &temp,
+        temp.path().join("absent-cache"),
+        &format!("http://{addr}"),
         Duration::from_secs(10),
     );
-    assert!(
-        initialize.get("id").and_then(serde_json::Value::as_i64) == Some(1),
-        "initialize did not return: {initialize}"
-    );
-    entered_rx
-        .recv_timeout(Duration::from_secs(30))
-        .expect("background resolver must reach the blocked endpoint");
-    // Initialize has returned while the resolver cannot complete: the fixture
-    // sends no headers until the gate is released below. The refresh may be
-    // scheduled before or after initialization; neither requires completion.
-
-    // Unblock the HTTP fixture so the child can exit cleanly.
-    let _ = gate_tx.send(());
-    server_handle.join().expect("blocked resolver fixture");
-    drop(stdin);
-    let exit_deadline = std::time::Instant::now() + Duration::from_secs(10);
-    while child.try_wait().expect("poll server exit").is_none() {
-        assert!(
-            std::time::Instant::now() < exit_deadline,
-            "server shutdown timed out"
-        );
-        thread::sleep(Duration::from_millis(10));
-    }
-    let stderr_lines = stderr_handle.join().expect("stderr reader");
-    // The refresh task must have started, which means the fixture saw
-    // the resolver HEAD request; the gate ensures the response never
-    // arrived during the initialize deadline.
+    // Refresh can start on either side of initialize. Check that the request
+    // really arrived, then release the socket without ever serving headers.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut stream = loop {
+        match listener.accept() {
+            Ok((stream, _)) => break stream,
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                assert!(
+                    Instant::now() < deadline,
+                    "resolver never reached the listener"
+                );
+                thread::park_timeout(Duration::from_millis(10));
+            }
+            Err(error) => panic!("accept resolver request: {error}"),
+        }
+    };
+    stream
+        .set_nonblocking(false)
+        .expect("blocking resolver socket");
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .expect("read timeout");
+    let mut buf = [0u8; 1024];
+    assert!(stream.read(&mut buf).expect("resolver request") > 0);
+    drop(stream);
+    drop(listener);
+    let stderr_lines = server.stop();
     let saw_started = stderr_lines
-        .iter()
+        .lines()
         .any(|line| line.contains("ner.artifact_refresh.started") && line.contains("INFO"));
     assert!(
         saw_started,
