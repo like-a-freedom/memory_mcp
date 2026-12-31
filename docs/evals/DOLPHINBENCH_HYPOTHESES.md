@@ -439,3 +439,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H82 · notes with mid dates (A day 10, C day 300) written after all 600 repetitions are buried by their dates | **Rejected.** Written last, hints-only topic puts C then A first in the first 8. `query+hints` still admits neither in the 64. | Write order, not observed date, drives admission (confirms H64/H65 on the isolated harness). The `query` requirement excludes both even when they are the newest writes. |
+
+## 31 December 2026 · query vs hints on the first page (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H83 · adding a second term anywhere excludes the newest notes | **Partly.** Notes written last, first 8: `hints topic` and any `query` alone (project, topic, or both words) put C then A first. `query + hints` (either split) and `hints project topic` return only repetitions. | The exclusion follows combining terms across query and hints, or pairing hints, not term count in `query`. A strict two-word `query` is the only combined form that keeps the notes on page one here. |
