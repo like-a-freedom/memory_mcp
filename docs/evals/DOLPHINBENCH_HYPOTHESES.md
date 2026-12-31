@@ -451,3 +451,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H84 · a strict `query` puts the notes on page one even in chronological order | **No.** 600-note chronological store (A day 10, C day 300): all seven forms (hints, query+hints splits, two-word query, single-word queries, paired hints) return 8 repetitions first. | The query advantage in H83 exists only when the notes are the newest writes. In chronological imports, no selector form rescues a mid-history note on page one. |
+
+## 31 December 2026 · all forms in the 64 (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H85 · strict `query` admits a mid-history correction in the 64 | **No.** Chronological 600-note store, C day 300: `query project`, two-word `query`, and `hints topic` all exhaust 64 with no marker. | In chronological imports the mid-history correction is unreachable by any of these selector forms. Only caller-known windows/terms (H72, H80) or write order (H82) recover it. |
