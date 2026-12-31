@@ -371,3 +371,17 @@ on replayed stores, then a 512-straddling store with exactly 500 vs
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H70 · forward import keeps both assignment and correction in the 64 | **Rejected.** Forward store: correction rank 1, assignment absent from all 64. Reverse store: assignment rank 1, correction absent. | Admission keeps exactly one side of a correction pair in this layout. The choice follows write order. A validity-aware ranking (prefer the later-observed version when both match) would be a server change; no evidence yet that it is safe for namesakes and exceptions. |
+
+## 31 December 2026 · caller-visible time filters (offline)
+
+Method note: this session rebuilt the replay harness in scratch on the
+current binary with an isolated `surrealkv://` store per run and
+observation dates in the past (day 1 = 2015-01-01, day 3000 = 2023-03-14).
+An earlier `mem://` attempt accumulated records across runs and future
+dates returned empty windows; those runs were discarded.
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H71 · `window` / `valid_at` / `known_at` rescue the correction pair on the first page | **No, on the first page.** 3,000-note forward store (A day 10, exception X day 1500, C day 2990): baseline, `window` 2980+, `window` 1-20, `window` 1490-1510, `valid_at` day 20 and day 2995 all return 8 repetitions first. `known_at` in the past returns 0 (recording axis). Strict `query` by value does recover one side: `south` gives C alone, `north` gives X then A. | Time filters are not a first-page fix. Strict value queries work when the caller already knows the value. |
+| H72 · following cursors inside a known window recovers the side | **Yes, with a known range.** Exhausting cursors: `window` 2980+ (22 items) contains C, `window` 1-20 (21) contains A, `window` 1490-1510 (22) contains X, `valid_at` day 20 (21) contains A. The unfiltered baseline exhausts all 64 with no marker. First pages are still repetitions. | Windows are a recovery lever only when the caller knows approximately when the fact was observed. That knowledge is the hard part in real tasks; do not present windows as a general admission fix. |
+| H73 · strict queries leak the namesake project | **No leak here.** Two projects, same topic and role, 300 days each: `Iveroak south` returns only C, `Durandel east` returns only A2. Hints first pages return repetitions only, so hints leakage was not assessed on page one. | Requiring the project in `query` isolates histories in this layout. A validity-aware server ranking would still need this project check before preferring the later version. |
