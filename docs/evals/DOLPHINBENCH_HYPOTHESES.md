@@ -505,3 +505,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H93 · hints-only mixes two projects with the same topic and role | **Yes.** Notes written last for Iveroak and Durandel: `query Iveroak` returns only Iveroak notes (C, A). `hints topic` alone returns all four notes (C2, C, A2, A) on page one. | Hints-only discovery is not project-scoped. Requiring the project in `query` isolates histories, at the admission cost shown in H76/H83. |
+
+## 31 December 2026 · page size inside a narrow window (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H94 · `page_size: 16` puts C on page one inside a narrow window | **Yes, when the window is small.** Observation window days 295-305 (12 items): `page_size 8` shows no marker, `page_size 16` shows C. | `page_size` is not useless in general (H52 was the unfiltered 64). Inside a caller-known narrow window it can avoid paging. It still needs the known range. |
