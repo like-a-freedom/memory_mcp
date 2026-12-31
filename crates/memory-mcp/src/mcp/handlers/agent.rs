@@ -225,7 +225,7 @@ pub(super) fn failure(error: MemoryError) -> CallToolResult {
 impl MemoryMcp {
     #[tool(
         title = "Save observations",
-        description = "Store 1–64 source observations. Check each receipt for rejection. Reuse idempotency_key only for an identical resend. Use a fresh key after editing.",
+        description = "Store 1–64 literal observations. Check each receipt for rejections and warnings. After a lost reply, retry only with the original idempotency_key and identical input. Use a fresh key after editing. Cite only evidence the observation depends on.",
         input_schema = schema_for_type::<RememberBatch>(),
         output_schema = schema_for_output::<AgentOutput<Receipts<WriteReceipt>>>(),
         annotations(
@@ -248,7 +248,7 @@ impl MemoryMcp {
 
     #[tool(
         title = "Recall evidence",
-        description = "Check prior decisions, preferences, exceptions and corrections before acting. Current state may omit them. Supply hints as one string of clues about one subject. Put required terms or exact codes in query. You can combine both. Verify partial_match leads against the source. Check independent details separately on the same snapshot and window. Compare sources with detail=overview, optionally setting page_size. Verify selected ids with detail=full. Send cursor alone to continue.",
+        description = "Check prior decisions, preferences, exceptions and corrections before acting. Current state may omit them. Supply hints as one string of clues about one subject. Put required terms or exact codes in query. You can combine both. Verify partial_match leads against the source. Keep the same snapshot and window for follow-ups. A different window can change who an alias identifies. Compare sources with detail=overview, optionally setting page_size. Verify selected ids with detail=full. Send cursor alone to continue.",
         input_schema = schema_for_type::<RecallParams>(),
         output_schema = schema_for_output::<AgentOutput<crate::memory::api::RecallPayload<'static>>>(),
         annotations(
@@ -288,7 +288,7 @@ impl MemoryMcp {
 
     #[tool(
         title = "Withdraw evidence",
-        description = "Withdraw sources or claims by ID. Give a reason and check each receipt. History is preserved. Repeating a withdrawal adds no further change.",
+        description = "Withdraw explicitly authorized sources or claims by ID. Give a reason and check each receipt. Dependent evidence can become unavailable even on older snapshots. History is preserved. Repeating a withdrawal adds no further change.",
         input_schema = schema_for_type::<RetractParams>(),
         output_schema = schema_for_output::<AgentOutput<Receipts<WithdrawalReceipt>>>(),
         annotations(

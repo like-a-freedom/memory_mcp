@@ -172,7 +172,9 @@ async fn tools_resolve_creates_canonical_entity() {
     );
     assert_eq!(
         response.guidance.as_deref(),
-        Some("Use this entity_id when linking facts or relationships."),
+        Some(
+            "Use this entity ID as target_id for an entity inspector or as a graph endpoint. It is not a public source or claim ID."
+        ),
     );
 }
 

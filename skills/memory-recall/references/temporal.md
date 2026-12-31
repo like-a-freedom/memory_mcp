@@ -22,9 +22,19 @@ For a different question at the same cutoffs, send the returned `snapshot` with 
 
 Check the returned window. When the axis is omitted, recall can infer it from unambiguous wording. With `ambiguous_axis`, the range was not applied. Repeat the selection using the snapshot and the intended axis. Continuing a cursor preserves the original selection.
 
-When `selection_limit` appears, a cursor cannot reach matches beyond the
-selection. To cover a dated interval, split it at an interior boundary.
-For November, use November 16 as `before` for the first window and as
-`from` for the second. Keep the outer boundaries, axis, snapshot and query.
-Check each window for further limits. If the records could be undated,
-retain the original results and refine by subject as well.
+When `selection_limit` appears, keep the original selection. A cursor
+cannot reach the remaining matches. For a dated interval, keep the
+query, axis, snapshot and outer bounds. Use the same interior date as
+`before` in the first window and `from` in the second. Check each result
+for further limits. A date filter can drop undated observations.
+
+A snapshot fixes the cutoffs. The window still determines which name
+bindings and sources are visible. Compare `subject.Resolved.bindings`
+across reads, including each name and `source_id`. If a binding disappears,
+changes or becomes ambiguous, keep the results separate. Check the
+original binding by ID on the same snapshot. A shared spelling alone
+cannot establish identity.
+
+Read any missing basis separately when the selected window excludes it.
+Its date belongs to the basis. A withdrawal can also hide dependent
+evidence on an older snapshot.

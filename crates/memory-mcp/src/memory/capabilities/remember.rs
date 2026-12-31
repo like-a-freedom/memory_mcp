@@ -32,7 +32,8 @@ pub struct RememberItem {
     pub corrects: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default, with = "Vec<String>", extend("maxItems"=64,"items"={"type":"string","pattern":r"\S","maxLength":128}))]
-    /// IDs of accessible evidence supporting this observation, up to 128 UTF-8 bytes each.
+    /// Requires read access. Up to 64 public IDs, each at most 128 UTF-8 bytes.
+    /// A withdrawn basis can hide this observation. Omit for independent evidence.
     pub based_on: Option<Vec<String>>,
     /// RFC 3339 instant with offset (not a calendar date); omit when the time is unknown.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -181,7 +182,7 @@ impl From<&str> for RememberItem {
 pub struct SubmittedBatch<T> {
     #[schemars(extend("minItems"=1,"maxItems"=64))]
     pub items: Vec<T>,
-    /// Binds the exact batch, including rejected items. Reuse only for an identical resend; after edits use a fresh key.
+    /// Binds the exact batch, including rejected items. Retry an uncertain write only with the original key and unchanged input. Use a fresh key after editing.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S","maxLength"=crate::memory::api::MAX_RETRY_KEY_BYTES))]
     pub idempotency_key: Option<String>,
 }

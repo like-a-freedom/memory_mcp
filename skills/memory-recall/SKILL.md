@@ -81,7 +81,9 @@ Page length varies with escaped text and metadata. Check for `cursor` even on a 
 
 On `database_timeout`, avoid automatic retries. Keep the cursor for a later attempt with the same credential. If the server then reports `cursor_invalidated`, repeat the original selection without the cursor.
 
-With `selection_limit`, more matches exist outside the selected sources. A cursor only continues within that selection. Refine the query or split a relevant time range into adjacent windows on the same axis. Keep the query constraints, `include_partial` setting and returned `snapshot`. Time windows can exclude undated sources.
+With `selection_limit`, a cursor cannot reach every match. Keep the original results. Refine the query on the same snapshot. Before splitting a range, see [time and identity](references/temporal.md). A window can exclude an undated source, a correction or the link between a name and a person.
+
+If a conclusion cites `based_on`, verify the basis by ID before relying on it. If the window excludes the basis, inspect it separately on the same snapshot and keep its date distinct. A withdrawal still applies on an earlier snapshot. An unavailable basis leaves the conclusion unverified.
 
 Use `detail: "overview"` to compare long sources. If the schema offers `page_size`, request 1–64 positions per overview page. For example, `{"hints":"garden irrigation","detail":"overview","page_size":16}` asks for more leads in one read. A larger page spends more context. The 32 KiB cap applies to the compact payload before transport framing. Page size preserves selection and order. Send the cursor alone. Omit `page_size` during mixed-version upgrades because older readers reject sized cursors.
 

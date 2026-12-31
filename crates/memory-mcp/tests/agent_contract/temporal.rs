@@ -52,6 +52,14 @@ async fn single_structured_assertion_accepts_valid_from_without_warning() {
     let receipt = &stored["structuredContent"]["results"][0];
     assert_eq!(receipt["status"], "stored");
     assert!(receipt.get("warning").is_none(), "{receipt}");
+    let id = receipt["id"].as_str().expect("public source");
+    // The date constrains the claim. It does not postpone the observation.
+    let by_id = |date: &str| json!({"ids":[id],"valid_at":date});
+    let before = client.recall(by_id("2026-02-01T00:00:00Z")).await;
+    let at = client.recall(by_id("2026-03-01T00:00:00Z")).await;
+    assert_eq!(before["items"][0]["id"], id);
+    assert_eq!(at["items"], before["items"]);
+    assert_eq!(at["items"][0]["observed_at"], "2026-01-01T00:00:00Z");
 }
 
 #[tokio::test]
@@ -73,8 +81,7 @@ async fn validity_cutoff_preserves_both_independent_observations_after_the_later
     assert_eq!(items(&after).len(), 2);
     assert!(items(&after).iter().any(|item| item["id"] == north));
     assert!(items(&after).iter().any(|item| item["id"] == south));
-    assert!(!has_limitation(&after, "superseded"));
-    assert!(!has_limitation(&after, "conflict"));
+    assert!(after.get("conflicts").is_none(), "{after}");
 }
 
 #[tokio::test]

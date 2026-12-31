@@ -3,12 +3,14 @@ name: memory-maintenance
 description: Withdraw a specific source or claim while preserving history.
 ---
 
-Use `retract` only with explicit authority. Confirm the target and scope. Withdrawing an entire source can affect several claims. Prefer the specific claim ID for a disputed assertion.
+Use `retract` only with explicit authority to withdraw evidence. A change of assignment belongs in a new observation. Use `remember` for that only if granted.
+
+Confirm the target and scope. Withdrawing a source can hide several claims and every observation that depends on it through `based_on`. This applies even to earlier snapshots. Prefer the specific public claim ID when the authorization covers only that claim.
 
 Replace the placeholder with a verified public ID.
 
 ```json
-{"ids":["claim_REPLACE"],"reason":"superseded"}
+{"ids":["claim_REPLACE"],"reason":"Attributed to the wrong speaker"}
 ```
 
 Use up to 64 IDs of at most 128 UTF-8 bytes each. Give a nonblank reason within 4096 bytes.

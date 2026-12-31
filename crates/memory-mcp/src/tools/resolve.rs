@@ -58,7 +58,7 @@ async fn resolve_inner<T: ToolContext>(
             });
             Ok(ToolResponse::success_with_guidance(
                 entity_id,
-                "Use this entity_id when linking facts or relationships.",
+                "Use this entity ID as target_id for an entity inspector or as a graph endpoint. It is not a public source or claim ID.",
             ))
         }
         Err(err) => {
