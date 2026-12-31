@@ -715,3 +715,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H128 · `hints: 7` matches every note containing the digit 7 | **No.** `hints 7` returns only MARKER-7; `hints A7` returns only MARKER-A7. | Hints treat numbers and codes as whole tokens here, same as `query`. |
+
+## 31 December 2026 · date text in `query` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H129 · a date in `query` filters by observed date | **No.** `2015-10-27` returns only the note whose text contains that date; an absent date returns 0. | Dates in `query` are literal text. Time filtering belongs in `window` (H88/H101). |
