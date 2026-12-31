@@ -841,3 +841,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H149 · `coverage` distinguishes complete from partial replies | **Not observed.** Paged, windowed and no-match replies all report `coverage: partial`. | Do not use `coverage` alone as an exhaustiveness signal. Use the presence of a cursor and `selection_limit` instead. |
+
+## 31 December 2026 · `selection_limit` threshold (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H150 · `selection_limit` appears only above 64 matching items | **Confirmed.** Stores of 10, 63 and 64 repetitions: no `selection_limit`. 65 and 100: `selection_limit` present. | The 64 cap is on matching items, not total store size. `selection_limit` means matches were dropped, not merely paged. |
