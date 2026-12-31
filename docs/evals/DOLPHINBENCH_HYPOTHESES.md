@@ -925,3 +925,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H163 · omitting `observed_at` fills it from the write time | **No.** The item has `recorded_at` but no `observed_at`. | Observation and recording times stay distinct. Undated imports stay undated (see H134). |
+
+## 31 December 2026 · `recording` window for undated notes (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H164 · undated notes are unreachable by windows | **No.** A `recording` window covering the write time returns the undated note. | Undated notes need the `recording` axis, not `observation` (H134). |
