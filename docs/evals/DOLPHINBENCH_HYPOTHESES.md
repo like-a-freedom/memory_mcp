@@ -1456,6 +1456,25 @@ first. With a single `based_on` link it dropped out and its basis ranked
 returned the update and its citation. Keep the positive disclosure and
 access checks. Leave the observed ranks free to improve.
 
+### Replay after integration
+
+I ran the 22 collection, preparation and replay commands for 15 public
+studies in H5–H20. Both runs used the 3.8.0 executable identified above
+and DolphinBench revision `81cb6f8405b40a9e76089cef650806a80af06ea2`.
+The comparison used the earlier run on `verify/analysis` (`2a2f4d4f`).
+All 4,016 table rows agreed on outcomes. The 23 decision flags also
+agreed, including the decisions against adopting a strategy.
+
+For H12, H12b, H14, H15, H17 and H19, I matched each returned ID to
+its input receipt. All 11,164 positions on 3,208 pages from 672 histories
+had the same source, content and order. The 64 H7 views and 24 H11 pairs
+also matched their earlier packet hashes.
+
+Timing fields differed in 3,616 rows. Size fields differed in 30 rows.
+On 16 pages in H17 and H19, the fractional part of `recorded_at` used
+three or six digits. That accounts for the byte differences and their
+effect on totals and medians. These runs do not establish a speed change.
+
 ### Scope of the results
 
 The archive checks reconcile calls and fact positions with the original
