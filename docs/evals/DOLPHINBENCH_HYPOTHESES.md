@@ -919,3 +919,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H162 · batch items keep submission order in recall | **No.** Items submitted 1, 2, 3 return as 3, 2, 1. | Recall reverses write order within a batch too. Import order is the ranking order, reversed. |
+
+## 31 December 2026 · undated item fields (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H163 · omitting `observed_at` fills it from the write time | **No.** The item has `recorded_at` but no `observed_at`. | Observation and recording times stay distinct. Undated imports stay undated (see H134). |
