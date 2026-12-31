@@ -751,3 +751,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H134 · a note without `observed_at` is visible in `observation` windows | **No.** Visible to plain hints, but an `observation` window returns 0. | Undated notes are excluded by dated windows (`dated_observations_only`). Imports that omit dates lose window recovery. |
+
+## 31 December 2026 · future `valid_from` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H135 · a note with future `valid_from` is hidden until then | **No.** With past `observed_at` and `valid_from` 2030, default recall returns it (n=1). | `valid_from` does not gate visibility here; `observed_at` vs `valid_at` does (H131/H132). |
