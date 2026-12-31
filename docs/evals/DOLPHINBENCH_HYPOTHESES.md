@@ -577,3 +577,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H105 · project matching is case-sensitive | **No.** `Iveroak`, `iveroak`, `IVEROAK` and `IverOak` all return 8 items. | Case is folded; spelling is not (H104). |
+
+## 31 December 2026 · word forms (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H106 · inflected forms of the topic word miss | **No.** `scaffold`, `scaffolds`, `scaffolded` and `scaffolding` all return 8 items. | Word forms are folded for this English topic. Spelling variants still fail (H104). |
