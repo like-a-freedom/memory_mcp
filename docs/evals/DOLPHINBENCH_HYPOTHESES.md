@@ -1057,3 +1057,39 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H185 · a word like `recorded` sets the window axis | **Yes, and it filters by that clock.** Query `scaffold recorded` on a note observed 2020-01-10 and recorded today: with `window` 2019–2021 and no axis, the response reports `axis: "recording", inferred: true` and returns 0; with the same window today it returns the note; explicit `axis: "observation"` for 2019–2021 returns it with `inferred: false` and `dated_observations_only`. | The axis can be inferred, but the caller must verify `window.axis` and `inferred`. A date word in the query also acts as a required literal term in the note (see H184's content match). |
+
+## 31 December 2026 · selector byte limit (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H186 · the 4096-byte selector limit counts characters | **No, it counts UTF-8 bytes across `query` and `hints` jointly.** 4096 ASCII bytes in `query`, 2048+2048 split, and 2048 Cyrillic `я` (4096 bytes) are accepted; 4097 ASCII bytes, a 4097-byte split and 2049 Cyrillic characters are rejected with `invalid_arguments`. | The limit is byte-based across both fields. Long Russian queries hit it roughly twice as early as ASCII. |
+
+## 31 December 2026 · `ids` bounds (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H187 · `ids` beyond 64 or long ids are accepted | **No.** 64 ids and a 128-byte id are accepted (returning `unavailable` for unknown ids); 65 ids, a 129-byte id, a blank id and an empty list return `invalid_arguments` (empty list reports the selector field). | The 1–64 ids and 128-byte-per-id bounds are enforced strictly. |
+
+## 31 December 2026 · attribution field validation (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H188 · blank or oversized attribution and unknown origin are accepted | **No.** Blank or 8,193-byte `interpretation`/`source_ref` return per-item `invalid_content` on that field; unknown `origin` returns `invalid_origin`; `user_statement` stores; 65 `based_on` ids return `invalid_item` on `based_on`. | Attribution fields have per-item validation and are rejected independently of sibling items. |
+
+## 31 December 2026 · idempotency key bounds (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H189 · long or blank batch keys are accepted | **No.** A 512-byte key stores; 513 bytes and blanks return `invalid_arguments` on `idempotency_key`. | Retry keys are nonblank and at most 512 bytes at the request boundary. |
+
+## 31 December 2026 · quoted phrase order (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H190 · a quoted phrase requires the words in that order | **No.** Notes containing `north bay` and `bay north` both match `"north bay"`, `"bay north"` and `«north bay»`; an absent second word (`"north zzz"`) returns 0, while unquoted `north bay` also returns both. | Quotes require every word in the pair to occur in any order, not adjacency or order. They constrain presence, not wording. |
+
+## 31 December 2026 · negation in `hints` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H191 · `not south` or `-south` in hints excludes the south note | **No.** `scaffold not south`, `scaffold without south` and Russian `scaffold не south` return 0 because all tokens become required; `scaffold -south` returns the **south** note (minus is not negation); quoted `"scaffold south"` returns the south note. Plain `scaffold note` returns both. | There is no negative filter syntax in `hints`. Words like `not`/`without` are literal required terms, and a minus sign does not exclude. Callers must filter out unwanted notes after reading them. |
