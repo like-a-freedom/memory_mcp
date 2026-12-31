@@ -457,3 +457,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H85 · strict `query` admits a mid-history correction in the 64 | **No.** Chronological 600-note store, C day 300: `query project`, two-word `query`, and `hints topic` all exhaust 64 with no marker. | In chronological imports the mid-history correction is unreachable by any of these selector forms. Only caller-known windows/terms (H72, H80) or write order (H82) recover it. |
+
+## 31 December 2026 · `include_partial` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H86 · `include_partial` adds the mid-history notes to a strict query | **No.** Chronological 600-note store, `query project` with `include_partial` true, false, or omitted: identical first 8 (repetitions) and limitations. | `include_partial` does not rescue buried notes on page one. |
