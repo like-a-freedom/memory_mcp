@@ -913,3 +913,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H161 · equal `observed_at` keeps write order | **No.** Second-written note ranks before the first. | Ties break by recency of write, newest first. |
+
+## 31 December 2026 · batch internal order (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H162 · batch items keep submission order in recall | **No.** Items submitted 1, 2, 3 return as 3, 2, 1. | Recall reverses write order within a batch too. Import order is the ranking order, reversed. |
