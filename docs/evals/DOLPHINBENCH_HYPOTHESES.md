@@ -907,3 +907,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H160 · an `observed_at` from 2010 ranks last | **No.** Written after 100 repetitions, the 2010 note is first in hints. | Ranking follows write order even when dates say otherwise. Date-based re-ranking is not happening. |
+
+## 31 December 2026 · same-date tie (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H161 · equal `observed_at` keeps write order | **No.** Second-written note ranks before the first. | Ties break by recency of write, newest first. |
