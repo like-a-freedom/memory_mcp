@@ -493,3 +493,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H91 · `ids` fetches a note that admission excluded | **Yes.** C (day 300) is absent from all 64 generic searches, but `recall` with its source id returns it in `full` detail, even with a window that excludes its date. | `ids` bypasses admission, but the caller must already know the id. It is a verification path, not a discovery fix. |
+
+## 31 December 2026 · `retract` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H92 · retracting the stale assignment removes it from hints search | **Yes, from search; no, from history.** Notes written last: before retract, first 8 are C then A; after retracting A, first 8 are C then repetitions. `recall` by `ids` still returns A. | `retract` cleans discovery while preserving the record. It requires knowing the stale id, so it is a maintenance action, not a discovery fix. |
