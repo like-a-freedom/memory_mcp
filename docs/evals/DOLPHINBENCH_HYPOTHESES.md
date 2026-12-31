@@ -883,3 +883,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H156 · an unmatched hint term is ignored | **No.** `scaffold` and `scaffold foreman` return 8; `scaffold zzzznomatch` returns 0. | Every hint term must match somewhere in the note. Extra hints narrow, they do not broaden. |
+
+## 31 December 2026 · hint word order (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H157 · hint order must match the source order | **No.** `maximum load` and `load maximum` both return both notes; only the order flips. | Hint order is a ranking signal, not a phrase requirement. Keep source order as a preference, not a constraint. |
