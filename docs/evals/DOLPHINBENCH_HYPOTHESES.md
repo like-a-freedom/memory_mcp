@@ -553,3 +553,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H101 · `from` is inclusive and `before` exclusive | **Confirmed.** Single-day windows: from day 300, before day 301 returns exactly 2 items including C; from day 301 returns 1 item without C; from day 299, before day 300 returns 1 item without C. | Window bounds behave as documented. A caller who knows the day can isolate one note exactly; a caller who is off by one day loses it. |
+
+## 31 December 2026 · `valid_at` is a cap, not a window (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H102 · `valid_at` at or after C's date admits C in the 64 | **No.** Exhausting cursors at day 299, 300 and 301: each returns 64 items, C absent in all. | `valid_at` caps the observed range but the 64-item selection still favours the newest writes. It recovers a note only when the cap leaves few items (H72, day 20). Do not treat `valid_at` as a targeted filter. |
