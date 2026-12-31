@@ -71,15 +71,16 @@ export MEMORY_MCP_BINARY="$PWD/target/debug/memory_mcp"
   cd "$P"
   unset DOLPHINBENCH_TEST_CODEX OPENAI_API_KEY AZURE_OPENAI_API_KEY
   export PYTHONPATH="$P:$D/upstream" GIT_NO_LAZY_FETCH=1
-  for group in . attribution comparison diagnostics; do
+  for group in . attribution comparison comparison/recovery diagnostics; do
     "$PY" -B -m unittest discover -s "$group" -v -p 'test_*.py'
   done
 )
 ```
 
-The three extra directories use implicit namespaces. Python 3.13
-discovery from the participant root skips them. Run them in separate
-processes because they contain modules with identical names. Use the
+Python 3.13 discovery from the participant root skips the four
+implicit namespace directories. Starting in `comparison` also skips
+its nested `recovery` tests. Run each group in its own process because
+some groups use the same test module names. Use the
 [local CLI check](DOLPHINBENCH_LOCAL.md#verification-and-visibility)
 for the optional transport tests. Its loopback fixture refuses inference.
 
