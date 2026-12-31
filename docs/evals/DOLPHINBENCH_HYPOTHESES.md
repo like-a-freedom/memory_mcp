@@ -511,3 +511,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H94 · `page_size: 16` puts C on page one inside a narrow window | **Yes, when the window is small.** Observation window days 295-305 (12 items): `page_size 8` shows no marker, `page_size 16` shows C. | `page_size` is not useless in general (H52 was the unfiltered 64). Inside a caller-known narrow window it can avoid paging. It still needs the known range. |
+
+## 31 December 2026 · exception ordering (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H95 · strict value queries preserve the exception before the assignment | **Yes.** 3,000-note chronological store: `query project north` returns X (day 1500) then A (day 10); `query project south` returns C alone. | Strict value queries keep both the exception and its context. They need the caller to know the value, as in H71/H80. |
