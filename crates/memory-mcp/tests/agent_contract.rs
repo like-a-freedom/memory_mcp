@@ -7,8 +7,14 @@ mod agent_stdio;
 mod common;
 #[path = "agent_contract/hints.rs"]
 mod hints;
+#[path = "agent_contract/identity.rs"]
+mod identity;
+#[path = "agent_contract/provenance.rs"]
+mod provenance;
 #[path = "agent_contract/quoted_prose.rs"]
 mod quoted_prose;
+#[path = "agent_contract/temporal.rs"]
+mod temporal;
 use agent_stdio::request;
 use memory_mcp::MemoryMcp;
 use rmcp::ServiceExt;
@@ -60,7 +66,56 @@ impl Client {
         assert!(reply["result"]["structuredContent"].is_object(), "{reply}");
         reply["result"].clone()
     }
+
+    async fn store<const N: usize>(&mut self, sources: [Value; N]) -> [String; N] {
+        let reply = self
+            .call("remember", json!({"items": sources.as_slice()}))
+            .await;
+        let receipts = reply["structuredContent"]["results"]
+            .as_array()
+            .expect("receipts");
+        assert_eq!(receipts.len(), N);
+        std::array::from_fn(|i| {
+            let receipt = &receipts[i];
+            assert_eq!(receipt["status"], "stored", "{receipt}");
+            receipt["id"].as_str().expect("source id").to_owned()
+        })
+    }
+
+    async fn recall(&mut self, args: Value) -> Value {
+        let mut reply = self.call("recall", args).await;
+        assert_ne!(reply["isError"], true, "{reply}");
+        reply["structuredContent"].take()
+    }
+
+    async fn withdraw(&mut self, source: &str) {
+        let reply = self
+            .call(
+                "retract",
+                json!({
+                    "ids": [source], "reason": "incorrect attribution"
+                }),
+            )
+            .await;
+        assert_eq!(
+            reply["structuredContent"]["results"][0]["status"], "retracted",
+            "{reply}"
+        );
+    }
 }
+
+fn items(page: &Value) -> &[Value] {
+    page["items"].as_array().expect("recall items")
+}
+
+fn has_limitation(page: &Value, name: &str) -> bool {
+    page["limitations"]
+        .as_array()
+        .expect("limitations")
+        .iter()
+        .any(|entry| entry == name)
+}
+
 #[tokio::test]
 async fn selector_contract() {
     let mut client = Client::new().await;
@@ -2318,6 +2373,8 @@ async fn recall_window_uses_observation_dates_even_when_content_has_no_dates() {
         )
         .await;
     let reply = client.call("recall", json!({"query":"Maple", "window":{"axis":"observation","from":"2020-05-01","before":"2020-06-01"}})).await;
+    assert_eq!(reply["structuredContent"]["window"]["axis"], "observation");
+    assert_eq!(reply["structuredContent"]["window"]["inferred"], false);
     let items = reply["structuredContent"]["items"]
         .as_array()
         .expect("observations");
