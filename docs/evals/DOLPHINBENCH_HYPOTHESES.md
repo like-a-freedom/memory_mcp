@@ -781,3 +781,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H139 · a different window with a snapshot is rejected | **No.** Accepted (n=8). Which window applied could not be distinguished from first pages alone. | Do not assume the new window takes effect; copy the original window or start fresh. |
+
+## 31 December 2026 · `ids` with `snapshot` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H140 · `ids` rejects a `snapshot` | **No.** Both return the note (n=1). | `ids` verification may reuse a snapshot. |
