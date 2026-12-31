@@ -637,3 +637,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H115 · one bad item rejects the whole batch | **No.** A 3-item batch with a whitespace-only middle item stores items 0 and 2 and rejects item 1 with `invalid_content`. | Item-level failures are reported per index. Only batch-level problems (count, size) reject everything (H114). |
+
+## 31 December 2026 · date-only `observed_at` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H116 · a calendar date is accepted as `observed_at` | **No.** Date-only returns `invalid_timestamp` per item; RFC 3339 with offset stores. | Importers must emit full instants. Date-only sources are silently dropped per item, not converted. |
