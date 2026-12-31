@@ -835,3 +835,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H148 · `start_index` tracks the selection position | **Yes.** Pages advance `start_index` 0, 8, 16 with `page_size` 8; `source_offset` stays 0 when sources are not split. | `start_index` is the selection cursor in item units. `source_offset` is only for split-source continuation (H146). |
+
+## 31 December 2026 · `coverage` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H149 · `coverage` distinguishes complete from partial replies | **Not observed.** Paged, windowed and no-match replies all report `coverage: partial`. | Do not use `coverage` alone as an exhaustiveness signal. Use the presence of a cursor and `selection_limit` instead. |
