@@ -192,7 +192,7 @@ async fn check_admission(selector: &str, linked: bool) {
         .recall(json!({"ids":[update], "snapshot":page["snapshot"], "detail":"full"}))
         .await;
     assert_eq!(detail["items"][0]["id"], *update);
-    let expected = linked.then(|| json!([basis])).unwrap_or(Value::Null);
+    let expected = if linked { json!([basis]) } else { Value::Null };
     assert_eq!(detail["items"][0]["attribution"]["based_on"], expected);
     let omitted = client
         .recall(json!({"ids":missing, "snapshot":page["snapshot"]}))
