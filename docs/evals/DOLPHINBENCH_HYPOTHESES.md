@@ -487,3 +487,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H90 · a snapshot taken before C is written still surfaces C later | **No.** Old snapshot: 8 repetitions. Fresh recall after writing C (day 300, newest write): C first. | Reusing a snapshot after new writes hides corrections written in between. Refresh the snapshot when the history may have changed; do not treat a pinned selection as current. |
+
+## 31 December 2026 · direct `ids` access (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H91 · `ids` fetches a note that admission excluded | **Yes.** C (day 300) is absent from all 64 generic searches, but `recall` with its source id returns it in `full` detail, even with a window that excludes its date. | `ids` bypasses admission, but the caller must already know the id. It is a verification path, not a discovery fix. |
