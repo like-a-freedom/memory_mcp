@@ -685,3 +685,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H123 · retracting an unknown id errors | **No.** Unknown id returns per-item `status: unavailable`. Empty `ids` and missing `reason` return `invalid_arguments`. | `retract` reports unknown ids per item, like `ids` recall (H121). |
+
+## 31 December 2026 · double `retract` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H124 · retracting twice errors | **No.** First call: `retracted`. Second call: `already_retracted`. | `retract` is idempotent by status. Clients can retry safely. |
