@@ -655,3 +655,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H118 · a window without `axis` is rejected or inferred | **Silently unapplied.** Bounds without `axis` return the baseline 8 with no `window` in the reply. A bogus axis returns `invalid_arguments`. | Omitting `axis` drops the filter without an error. Callers must always set `axis` explicitly and check the echoed `window`. |
+
+## 31 December 2026 · inverted window (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H119 · `from` after or equal to `before` returns an empty set | **No.** Both return `invalid_arguments`. | Inverted or empty ranges are rejected, not treated as empty matches. |
