@@ -535,3 +535,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H98 · `origin: user_statement` rescues the notes | **No.** Identical first 8 with and without the origin field. | Metadata fields tested so far (`valid_from`, `based_on`, `identity`, `origin`) do not change admission. Write position and caller-supplied terms/windows are the only levers found. |
+
+## 31 December 2026 · note length (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H99 · a long correction (40 repeated topic phrases) rescues itself | **No.** Short and long C at day 300: hints first 8 are repetitions in both. | Length and repeated topic terms do not override write position. |
