@@ -847,3 +847,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H150 · `selection_limit` appears only above 64 matching items | **Confirmed.** Stores of 10, 63 and 64 repetitions: no `selection_limit`. 65 and 100: `selection_limit` present. | The 64 cap is on matching items, not total store size. `selection_limit` means matches were dropped, not merely paged. |
+
+## 31 December 2026 · `truncated` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H151 · `truncated` appears whenever a page is full | **No.** A 5-item store returns all 5 with no `truncated` and no cursor. | `truncated` marks remaining matches beyond the page, not a full page by itself. No cursor plus no `truncated` means the selection is exhausted. |
