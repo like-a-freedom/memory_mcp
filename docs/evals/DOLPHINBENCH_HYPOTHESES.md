@@ -499,3 +499,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H92 · retracting the stale assignment removes it from hints search | **Yes, from search; no, from history.** Notes written last: before retract, first 8 are C then A; after retracting A, first 8 are C then repetitions. `recall` by `ids` still returns A. | `retract` cleans discovery while preserving the record. It requires knowing the stale id, so it is a maintenance action, not a discovery fix. |
+
+## 31 December 2026 · cross-project leakage (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H93 · hints-only mixes two projects with the same topic and role | **Yes.** Notes written last for Iveroak and Durandel: `query Iveroak` returns only Iveroak notes (C, A). `hints topic` alone returns all four notes (C2, C, A2, A) on page one. | Hints-only discovery is not project-scoped. Requiring the project in `query` isolates histories, at the admission cost shown in H76/H83. |
