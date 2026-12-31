@@ -427,3 +427,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H80 · a unique word in the correction rescues it under generic hints | **Only if the caller supplies it.** C day 300 with `quixotic` in its text: generic `hints topic` still admits neither marker in 64; `hints topic quixotic` and `query quixotic` return C alone on page one. Without the word, all three return 0 or nothing. | Distinctiveness helps only as a caller-supplied term, same oracle limitation as windows (H72). It is not a reason to expect generic discovery to find mid-history corrections. |
+
+## 31 December 2026 · repetition density (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H81 · thinning repetitions (every 2nd or 4th day) lets generic hints admit C day 300 | **No.** Stores of 602, 302 and 152 items: hints-only topic exhausts 64 with no marker in all three. | Total count is not the driver at this scale. What matters is how many writes follow the note (H77/H78), not how many notes exist overall. |
