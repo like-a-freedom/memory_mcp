@@ -901,3 +901,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H159 · repeating the search term promotes an older note | **No.** The newer note with one occurrence ranks before the older note with three, in both `query` and `hints`. | Write recency dominates term frequency in this layout. Consistent with H64/H82: later writes win. |
+
+## 31 December 2026 · ancient date, newest write (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H160 · an `observed_at` from 2010 ranks last | **No.** Written after 100 repetitions, the 2010 note is first in hints. | Ranking follows write order even when dates say otherwise. Date-based re-ranking is not happening. |
