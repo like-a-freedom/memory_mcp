@@ -492,7 +492,7 @@ dates returned empty windows; those runs were discarded.
 
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
-| H91 · `ids` fetches a note that admission excluded | **Yes.** C (day 300) is absent from all 64 generic searches, but `recall` with its source id returns it in `full` detail, even with a window that excludes its date. | `ids` bypasses admission, but the caller must already know the id. It is a verification path, not a discovery fix. |
+| H91 · `ids` fetches a note that admission excluded | **Yes, subject to filters.** C (day 300) is absent from all 64 generic searches, but `recall` with its source id returns it in `full` detail. A window that excludes its observation date returns `{status: "unavailable"}` (corrected 31 December by H194: `ids` respects windows and clock cutoffs; the earlier note that a window was ignored was wrong). | `ids` bypasses admission and selection, but the caller must already know the id and must still meet time filters. It is a verification path, not a discovery fix. |
 
 ## 31 December 2026 · `retract` (offline)
 
@@ -1093,3 +1093,62 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H191 · `not south` or `-south` in hints excludes the south note | **No.** `scaffold not south`, `scaffold without south` and Russian `scaffold не south` return 0 because all tokens become required; `scaffold -south` returns the **south** note (minus is not negation); quoted `"scaffold south"` returns the south note. Plain `scaffold note` returns both. | There is no negative filter syntax in `hints`. Words like `not`/`without` are literal required terms, and a minus sign does not exclude. Callers must filter out unwanted notes after reading them. |
+
+## 31 December 2026 · `include_partial` on small stores (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H192 · omitted `include_partial` adds related partial sources when a strict query misses | **No in these small stores.** Queries with one present and one absent term (`scaffold report`, `Iveroak north`) return either the strict match or 0; omitted, `true` and `false` are identical, no `partial_match` item appears and `partial_matches_only` never appears. This matches H86/H142/H143 on larger stores. | Partial fallback does not broaden scattered-term queries in the tested layouts. Callers should not rely on `include_partial` to rescue missing terms; use `hints` or narrower subjects. |
+| H193 · `include_partial: true` reorders or mixes related sources after strict matches | **No.** Strict matches stay alone in the same order under omitted, `true` and `false`; related notes never enter. | `include_partial` is not an ordering or expansion lever here. Only `hints` marks results as `partial_match` (H153). |
+
+## 31 December 2026 · `ids` with a window (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H194 · `ids` ignores a window that excludes the source's date | **No.** A source observed 2020-01-10 fetched by `ids` with an `observation` window for 2019 returns `{status: "unavailable"}` and `dated_observations_only`; the matching query returns 0. Without a window it is available. | `ids` bypasses search admission but not time filters. Withdrawal, clocks and windows all apply to direct id reads. |
+
+## 31 December 2026 · `valid_at` and `known_at` together (bitemporal, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H195 · both cutoffs combine as an as-known-then query | **Yes.** Source observed 2020-01-10 and recorded today: `valid_at` 2020-02-01 with `known_at` after recording returns it; the same `valid_at` with `known_at` one second before recording returns 0; `valid_at` 2019 with `known_at` now returns 0. | A result must satisfy both clocks (`observed_at <= valid_at` and `recorded_at <= known_at`). This is the only supported way to ask what was known at a past instant. |
+
+## 31 December 2026 · code punctuation (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H196 · codes differing by punctuation or spacing match each other | **No.** `TS-9(4)` returns only the `TS-9(4)` note, not `TS-9(4)0`; `AB-17` returns only `AB-17`, `AB 17` only `AB 17`. | Alphanumeric code punctuation, parentheses, signs and spacing are exact. Keep codes in the source spelling as the skill says; a hyphenated code does not match a spaced variant. |
+
+## 31 December 2026 · malformed arguments (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H197 · null fields and malformed windows are accepted or defaulted | **No.** A null `query`/`window` returns `invalid_arguments` on `input`; a malformed date, malformed timestamp or equal `from`/`before` returns `invalid_arguments` on `window`. | Nulls must be omitted, not sent. Window bounds must be valid inclusive-start / exclusive-end dates or RFC 3339 instants with `from < before`. |
+
+## 31 December 2026 · item validation (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H198 · empty content or unknown fields are stored partially | **No.** Empty or whitespace content returns `invalid_content` on `content`; missing/null content or an unknown field returns `invalid_item`; a date-only `observed_at` returns `invalid_timestamp` on `observed_at`. All are per-item rejections. | Content and item shape are validated per position; bad items reject cleanly and do not block valid siblings. |
+
+## 31 December 2026 · window and clocks combined (bitemporal, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H199 · a window overrides the cutoffs or an invalid window still returns the note | **No.** Source observed 2020-01-10, recorded today: `valid_at` 2020-02-01 plus an `observation` window for January 2020 returns it; the same window with axis `recording` returns 0; an `observation` window for 2019 returns 0. | Windows and clock cutoffs apply together as a conjunction. An observation window older than a source's observation date excludes it even when `valid_at` is later. |
+
+## 31 December 2026 · snapshot with a new window (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H200 · adding a window on a reused snapshot is ignored because the snapshot pins filters | **No.** A snapshot taken without a window, reused with an `observation` window for January 2020, returns the source and the same snapshot id; with a 2019 window it returns 0. | The snapshot pins clocks and the known set, not the window. Reusing a snapshot with a different window is the supported way to re-slice the same pinned history. |
+
+## 31 December 2026 · hypothesis collection complete (H1–H200)
+
+The offline hypothesis cycle now reaches H200. No product or evaluator
+code changed in this collection; the only repository changes are this
+journal and its corrections (H91, H92). The next phase is the
+user-requested **verification pass**: take the candidate changes and
+contract gaps identified here one by one, verify each on a dedicated
+branch with concrete tests (graph edges and bitemporal clocks first),
+record the outcome here, and only then decide what to merge.
