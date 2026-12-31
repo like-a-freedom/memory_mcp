@@ -1,0 +1,185 @@
+name: Build release artifacts (no tests)
+
+# Manual build-only path when tests have already been run for a commit.
+# Builds the native release binaries and distroless linux/amd64 image for an
+# explicit commit SHA without running CI test suites, and never weakens or
+# replaces ci.yml or release.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full 40-character commit SHA to build (defaults to selected ref HEAD)
+        required: false
+        type: string
+        default: ''
+      build_macos:
+        description: Also build aarch64-apple-darwin on hosted macos-15 runner
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: build-release-${{ inputs.source_sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    name: Pin source commit
+    runs-on: ubuntu-24.04
+    outputs:
+      source_sha: ${{ steps.pin.outputs.sha }}
+    steps:
+      - name: Validate source SHA
+        id: pin
+        env:
+          INPUT_SHA: ${{ inputs.source_sha }}
+          REF_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          SHA="${INPUT_SHA:-$REF_SHA}"
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "source_sha must be a 40-char lowercase hex SHA" >&2; exit 1; }
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+  native:
+    needs: pin
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.pin.outputs.source_sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          target: ${{ matrix.target }}
+          cache-key: release
+          cache-shared-key: release
+          cache-save: 'true'
+      - name: Build CLI and HTTP server
+        run: cargo build -p memory_mcp --bins --profile release --features fs-watch,mcp-apps,streamable-http --locked
+      - name: Package and smoke-test release binaries
+        env:
+          BUILD_DIR: target/${{ matrix.target }}/release
+        run: cargo run -p xtask --locked -- package "$BUILD_DIR" "${{ matrix.target }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate-binaries-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    needs: pin
+    if: inputs.build_macos
+    name: Build aarch64-apple-darwin
+    runs-on: macos-15
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.pin.outputs.source_sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          target: aarch64-apple-darwin
+          cache-key: release
+          cache-shared-key: release
+          cache-save: 'true'
+      - name: Build CLI and HTTP server
+        run: cargo build -p memory_mcp --bins --profile release --features fs-watch,mcp-apps,streamable-http --locked
+      - name: Package and smoke-test release binaries
+        env:
+          BUILD_DIR: target/aarch64-apple-darwin/release
+        run: cargo run -p xtask --locked -- package "$BUILD_DIR" "aarch64-apple-darwin"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate-binaries-aarch64-apple-darwin
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  docker:
+    needs: pin
+    name: Build Docker linux/amd64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.pin.outputs.source_sha }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v2.0.0
+        with:
+          toolchain: stable
+          rustflags: ""
+          cache: false
+      - name: Resolve the embedded image version
+        id: image-version
+        run: echo "version=$(cargo pkgid -p memory_mcp --locked | sed 's/.*@//')" >> "$GITHUB_OUTPUT"
+      - name: Build distroless image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          tags: memory-mcp-http:local
+          labels: |
+            org.opencontainers.image.version=${{ steps.image-version.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.pin.outputs.source_sha }}
+          load: true
+          cache-from: type=gha,scope=docker-linux-amd64
+          cache-to: type=gha,scope=docker-linux-amd64,mode=max,timeout=5m,ignore-error=true
+      - name: Verify image metadata and shell-free runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(docker inspect -f '{{json .Config.Entrypoint}}' memory-mcp-http:local)" = '["/usr/local/bin/memory_mcp_http"]'
+          test "$(docker inspect -f '{{.Config.User}}' memory-mcp-http:local)" = 'nonroot:nonroot'
+          if docker run --rm --platform linux/amd64 --entrypoint /bin/sh memory-mcp-http:local -c true; then
+            echo 'the final image unexpectedly contains a shell' >&2
+            exit 1
+          fi
+      - name: Export and seal image archive
+        env:
+          IMAGE_DIR: ${{ runner.temp }}/tested-image
+          SOURCE_SHA: ${{ needs.pin.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$IMAGE_DIR"
+          docker save --output "$IMAGE_DIR/image.tar" memory-mcp-http:local
+          cargo run -p xtask --locked -- image-handoff seal "$IMAGE_DIR" \
+            --source-sha "$SOURCE_SHA" --run-id "$GITHUB_RUN_ID" \
+            --image-id "$(docker image inspect --format '{{.Id}}' memory-mcp-http:local)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate-image
+          path: ${{ runner.temp }}/tested-image/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
