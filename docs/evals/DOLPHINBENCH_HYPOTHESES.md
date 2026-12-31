@@ -931,3 +931,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H164 · undated notes are unreachable by windows | **No.** A `recording` window covering the write time returns the undated note. | Undated notes need the `recording` axis, not `observation` (H134). |
+
+## 31 December 2026 · attribution round trip (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H165 · `source_ref`/`interpretation`/`origin` survive to `full` detail | **Yes.** Returned under `attribution` with `declared_origin`, `interpretation`, `interpretation_status: unverified` and `source_ref`. | Attribution is preserved and marked unverified. It is metadata, not a ranking lever (H98). |
