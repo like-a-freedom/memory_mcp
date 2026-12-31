@@ -13,6 +13,8 @@ mod identity;
 mod provenance;
 #[path = "agent_contract/quoted_prose.rs"]
 mod quoted_prose;
+#[path = "agent_contract/selection.rs"]
+mod selection;
 #[path = "agent_contract/temporal.rs"]
 mod temporal;
 use agent_stdio::request;
@@ -2181,6 +2183,7 @@ async fn selection_limit_distinguishes_overflow_from_an_exact_fit() {
         .await;
     let page = &result["structuredContent"];
     assert_eq!(page["items"].as_array().expect("selected").len(), 64);
+    assert_eq!(page["coverage"], "partial");
     assert!(page.get("cursor").is_none());
     assert!(
         page["limitations"]
@@ -2192,6 +2195,7 @@ async fn selection_limit_distinguishes_overflow_from_an_exact_fit() {
     assert!(guidance.contains("snapshot") && guidance.contains("window"));
     let later = client.call("recall",json!({"query":"Orchard","snapshot":page["snapshot"],"window":{"axis":"observation","from":"2020-01-02"}})).await;
     let fit = &later["structuredContent"];
+    assert_eq!(fit["coverage"], "partial");
     assert_eq!(fit["items"].as_array().expect("exact fit").len(), 64);
     assert!(
         !fit["limitations"]
@@ -2200,6 +2204,7 @@ async fn selection_limit_distinguishes_overflow_from_an_exact_fit() {
             .contains(&json!("selection_limit"))
     );
     let earlier = client.call("recall",json!({"query":"Orchard","snapshot":page["snapshot"],"window":{"axis":"observation","before":"2020-01-02"}})).await;
+    assert_eq!(earlier["structuredContent"]["coverage"], "partial");
     assert_eq!(
         earlier["structuredContent"]["items"][0]["content"],
         "Orchard original"
@@ -2222,6 +2227,7 @@ async fn empty_recall_explains_refinement_without_relaxing_numbers() {
         )
         .await;
     let body = &response["structuredContent"];
+    assert_eq!(body["coverage"], "partial");
     assert_eq!(body["items"], json!([]));
     let hint = body["guidance"].as_str().expect("query refinement");
     assert!(hint.contains("include_partial") && hint.contains("subject"));

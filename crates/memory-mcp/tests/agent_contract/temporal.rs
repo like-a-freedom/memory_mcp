@@ -99,3 +99,64 @@ async fn recording_keyword_selects_its_clock_but_competing_keywords_leave_the_ra
     assert!(has_limitation(&both, "ambiguous_axis"));
     assert!(items(&both).iter().any(|item| item["id"] == south));
 }
+
+async fn assert_hidden(client: &mut Client, id: &str, valid_at: &str, known_at: &str) {
+    let query = client
+        .recall(json!({
+            "query":"scaffold", "valid_at":valid_at, "known_at":known_at
+        }))
+        .await;
+    assert_eq!(
+        query["items"],
+        json!([]),
+        "valid={valid_at} known={known_at}"
+    );
+    let direct = client
+        .recall(json!({
+            "ids":[id], "valid_at":valid_at, "known_at":known_at
+        }))
+        .await;
+    assert_eq!(
+        direct["items"],
+        json!([{"status":"unavailable"}]),
+        "valid={valid_at} known={known_at}"
+    );
+}
+
+#[tokio::test]
+async fn search_and_id_reads_require_both_observation_and_recording_cutoffs() {
+    let mut client = Client::new().await;
+    let [id] = client
+        .store([json!({
+            "content":"Iveroak scaffold safety note north bay", "observed_at":"2020-01-10T00:00:00Z"
+        })])
+        .await;
+    let page = client.recall(json!({"ids":[id]})).await;
+    let recorded = chrono::DateTime::parse_from_rfc3339(
+        page["items"][0]["recorded_at"]
+            .as_str()
+            .expect("recorded_at"),
+    )
+    .expect("recording time");
+    let before = (recorded - chrono::Duration::seconds(1)).to_rfc3339();
+    let after = (recorded + chrono::Duration::seconds(1)).to_rfc3339();
+    let early = "2020-01-01T00:00:00Z";
+    let late = "2020-02-01T00:00:00Z";
+
+    assert_hidden(&mut client, &id, early, &before).await;
+    assert_hidden(&mut client, &id, early, &after).await;
+    assert_hidden(&mut client, &id, late, &before).await;
+
+    let query = client
+        .recall(json!({"query":"scaffold", "valid_at":late, "known_at":after}))
+        .await;
+    let direct = client
+        .recall(json!({"ids":[id], "valid_at":late, "known_at":after}))
+        .await;
+    assert_eq!(query["items"][0]["id"], id);
+    assert_eq!(direct["items"][0]["id"], id);
+    assert_eq!(
+        direct["items"][0]["content"],
+        "Iveroak scaffold safety note north bay"
+    );
+}
