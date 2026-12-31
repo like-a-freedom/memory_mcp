@@ -895,3 +895,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H158 · `query` order changes which notes match | **No.** Both orders return both notes, in the same (newest-first) order. | `query` order does not affect matching here. Unlike hints (H157), it did not even change ranking. |
+
+## 31 December 2026 · ranking: recency vs term frequency (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H159 · repeating the search term promotes an older note | **No.** The newer note with one occurrence ranks before the older note with three, in both `query` and `hints`. | Write recency dominates term frequency in this layout. Consistent with H64/H82: later writes win. |
