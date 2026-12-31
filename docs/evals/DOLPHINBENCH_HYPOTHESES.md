@@ -498,7 +498,7 @@ dates returned empty windows; those runs were discarded.
 
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
-| H92 · retracting the stale assignment removes it from hints search | **Yes, from search; no, from history.** Notes written last: before retract, first 8 are C then A; after retracting A, first 8 are C then repetitions. `recall` by `ids` still returns A. | `retract` cleans discovery while preserving the record. It requires knowing the stale id, so it is a maintenance action, not a discovery fix. |
+| H92 · retracting the stale assignment removes it from hints search | **Yes, from search; and from content reads.** Notes written last: before retract, first 8 are C then A; after retracting A, first 8 are C then repetitions. `recall` by `ids` returns `{status: "unavailable"}` for A (corrected 31 December: H173 showed retracted sources are not returned by `ids`; the earlier note that `ids` still returned A was wrong). | `retract` removes the source from discovery and hides its content from `recall`. The record is preserved internally but is not readable through the agent surface. It requires knowing the stale id, so it is a maintenance action, not a discovery fix. |
 
 ## 31 December 2026 · cross-project leakage (offline)
 
@@ -979,3 +979,45 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H172 · a `based_on` link pulls the cited source into search results | **No.** Querying a term unique to C returns only C (with its `based_on` attribution); querying only A returns A; a shared term returns both because both contain it, not because of the link. | Links are provenance metadata for recall, not traversal edges. The graph does not expand search results along `based_on`. |
+
+## 31 December 2026 · retracted source read surface (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H173 · a retracted source stays readable by `ids` | **No.** After `retract` succeeds, `recall` with `ids` at full or standard detail returns one entry `{status: "unavailable"}` and omits the id. `query` and `hints` return 0 items. A second `retract` returns `already_retracted`. | Withdrawal removes a source from all agent reads. An `unavailable` id entry does not say whether the id never existed or was withdrawn. |
+
+## 31 December 2026 · `retract` reason validation (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H174 · an empty or oversized reason is accepted | **No.** Empty, whitespace-only and 4,097-byte reasons return `invalid_arguments` on `reason`; a 4,096-byte reason succeeds. | Reasons are mandatory bounded audit text. |
+
+## 31 December 2026 · retraction cascade along `based_on` (graph, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H175 · withdrawing a cited source leaves its dependents readable | **No.** With A referenced by C and E, and C referenced by D, retracting A hides A, C, D and E on `ids` (all `unavailable`) and on query; citing the withdrawn A returns `reference_unavailable`. Each dependent can still be retracted individually (`retracted`, not `already_retracted`). | `based_on` is a dependency edge for withdrawal: retraction cascades transitively to all dependents. The link graph is real for lifecycle even though it does not expand recall (H172). |
+
+## 31 December 2026 · observation vs recording windows (bitemporal, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H176 · an old observation recorded today is found by a `recording` window for 2020 | **No.** Note observed `2020-01-10`, recorded `2026-12-31`: the `observation` window for January 2020 returns it (with `dated_observations_only`); the `recording` window for January 2020 returns 0; the `recording` window for today returns it. | The two clocks are independent filters. A caller asking "what was recorded in 2020" cannot find a backdated observation recorded now. |
+
+## 31 December 2026 · `valid_at` observation cutoff (bitemporal, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H177 · `valid_at` before `observed_at` still returns the source | **No.** Note observed `2020-01-10`: `valid_at` `2019-01-01` and `2020-01-09` return 0 items / `unavailable` by `ids`; `valid_at` equal to the observation timestamp includes it. | `valid_at` is an inclusive cap on observation time. It filters even direct `ids` reads when the cutoff precedes the observation. |
+
+## 31 December 2026 · `known_at` recording cutoff (bitemporal, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H178 · `known_at` before `recorded_at` still returns the source | **No.** With `known_at` one second before the note's `recorded_at`, `query` returns 0 and `ids` returns `unavailable`; one second after includes it. | `known_at` is a hard transaction-time cap across search and direct reads. Together with `valid_at` it gives as-known-then queries. |
+
+## 31 December 2026 · `valid_at` between versions (bitemporal, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H179 · `valid_at` selects the version current at that date | **Partly.** Two observations (`north` on 2020-01-10, `south` on 2020-06-10) both matching `bay safety`: before both returns 0; between returns only `north`; after both returns **both** (`south` then `north`). | `valid_at` cuts off future observations but does not resolve supersession: an older observation remains visible after a later one exists. Callers must compare dates and corrections themselves; there is no "current version" filter. |
