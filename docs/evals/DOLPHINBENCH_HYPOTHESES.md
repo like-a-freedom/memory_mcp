@@ -601,3 +601,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H109 · a cursor can be combined with fresh hints or a new `page_size` | **No.** Cursor alone returns the next 8; adding `hints` or `page_size` returns `invalid_arguments`. | Cursors are exclusive. Changing the search means a new recall, not a cursor variant. |
+
+## 31 December 2026 · cursor validity (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H110 · a fabricated or foreign-store cursor is accepted | **No.** Both return `cursor_invalidated`; the issuing store's cursor returns the next page. | Cursors are bound to their issuing store. Do not reuse cursors across servers or after restart. |
