@@ -469,3 +469,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H87 · `detail` changes which sources are selected | **No.** Chronological 600-note store, `query project` at overview, standard, brief and full (no `page_size`): each returns the same 64-item selection starting with repetitions. (`page_size` outside overview is rejected, so it was omitted.) | Detail is presentation only here. It does not rescue buried notes. |
+
+## 31 December 2026 · window axes (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H88 · `recording` or `event` windows recover the mid-history correction | **No.** `recording` from 2015 behaves like baseline; `event` 290-310 returns 0 (`explicit_occurrence_days_only`). Following the `observation` 290-310 window recovers C (22 items), as in H72. | Only the `observation` axis recovers here, and only with a known range plus paging. `recording` and `event` are not substitutes. |
