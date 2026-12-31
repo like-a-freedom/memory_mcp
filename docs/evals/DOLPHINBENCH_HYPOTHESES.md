@@ -583,3 +583,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H106 · inflected forms of the topic word miss | **No.** `scaffold`, `scaffolds`, `scaffolded` and `scaffolding` all return 8 items. | Word forms are folded for this English topic. Spelling variants still fail (H104). |
+
+## 31 December 2026 · empty selectors (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H107 · an empty or whitespace-only selector returns everything | **No.** Empty arguments and whitespace-only `query`/`hints` return `invalid_arguments`. | Selector-less recall is rejected. There is no browse-all path through `recall`. |
