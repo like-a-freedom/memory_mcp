@@ -727,3 +727,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H130 · Russian inflections miss | **No.** `леса`, `лесу`, `лесов` and `Иверок` each return both Russian notes. | Russian word forms are folded like English ones (H106). |
+
+## 31 December 2026 · future `observed_at` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H131 · a note observed in the future is returned by default recall | **No.** Stored with `observed_at` 2030, but default hints recall returns 0 (default `valid_at` is server now). | Future-dated observations are invisible until `valid_at` reaches them. Importers must not date notes ahead of the server clock. |
