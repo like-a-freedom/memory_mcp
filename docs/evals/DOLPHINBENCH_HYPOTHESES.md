@@ -745,3 +745,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H133 · combining `window` and `valid_at` shows the future note | **Yes.** With both, the 2030 note is returned (n=1). | The two filters compose: `valid_at` lifts the now-cap, `window` narrows the range. |
+
+## 31 December 2026 · undated notes (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H134 · a note without `observed_at` is visible in `observation` windows | **No.** Visible to plain hints, but an `observation` window returns 0. | Undated notes are excluded by dated windows (`dated_observations_only`). Imports that omit dates lose window recovery. |
