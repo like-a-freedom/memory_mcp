@@ -739,3 +739,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H132 · a future window shows a future note without `valid_at` | **No.** `valid_at` 2031 returns the 2030 note; a `window` 2029-2031 with default `valid_at` returns 0. | `valid_at` gates future observations; `window` alone does not override it. Both are needed to see future-dated notes. |
+
+## 31 December 2026 · window plus `valid_at` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H133 · combining `window` and `valid_at` shows the future note | **Yes.** With both, the 2030 note is returned (n=1). | The two filters compose: `valid_at` lifts the now-cap, `window` narrows the range. |
