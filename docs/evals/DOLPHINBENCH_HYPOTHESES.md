@@ -865,3 +865,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H153 · every hints item is flagged `partial_match` | **Yes.** All 8 hints items carry `partial_match: true`; strict `query` items carry no such field. | Hints results are leads, not confirmations. Verify each by `ids` with `full` detail. |
+
+## 31 December 2026 · `query` term combination (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H154 · `query` matches any of its terms | **No.** `hoist L-4` returns only the note with both terms; `hoist zzzznomatch` returns 0. | `query` is conjunctive. One absent term empties the result. |
