@@ -547,3 +547,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H100 · writing newest dates first surfaces the mid-history notes | **No.** Descending-date writes (C and A mid-sequence, ~300 writes after each): hints first 8 are repetitions. | The effect tracks writes after the note, in either direction. Reversing the import alone does not rescue mid-history notes; it only moves which end is buried (see H68). |
+
+## 31 December 2026 · window boundaries (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H101 · `from` is inclusive and `before` exclusive | **Confirmed.** Single-day windows: from day 300, before day 301 returns exactly 2 items including C; from day 301 returns 1 item without C; from day 299, before day 300 returns 1 item without C. | Window bounds behave as documented. A caller who knows the day can isolate one note exactly; a caller who is off by one day loses it. |
