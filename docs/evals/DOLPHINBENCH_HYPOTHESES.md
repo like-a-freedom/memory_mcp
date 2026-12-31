@@ -799,3 +799,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H142 · `include_partial` works with `hints` | **No.** Returns `invalid_arguments`. | `include_partial` is query-only, as documented. Hints searches always use the partial-match path. |
+
+## 31 December 2026 · `include_partial` on a strict query (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H143 · `include_partial: true` adds related sources | **Not here.** `query hoist L-4` with true, false or omitted all return only the exact note. | No related addition was observed in this layout. Do not expect `include_partial` to surface neighbours that miss a required term. |
